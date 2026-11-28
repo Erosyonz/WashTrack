@@ -1,3 +1,0 @@
-﻿<Project>
-  <Import Project="../build/WashTrack.Web.props" />
-</Project>

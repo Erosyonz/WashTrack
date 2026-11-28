@@ -1,0 +1,43 @@
+## .NET / Blazor Build Outputs
+bin/
+obj/
+out/
+publish/
+*.dll
+*.exe
+*.pdb
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+TestResults/
+*.trx
+*.coverage
+
+## Node / Tailwind CSS
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+src/WashTrack.Web/wwwroot/css/app.min.css
+
+## Environment & Local Secrets (Supabase keys, overrides)
+.env
+.env.*
+appsettings.Development.json
+appsettings.Local.json
+secrets.json
+appsettings.json
+
+## IDE & OS Files
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*~
+*.swp
