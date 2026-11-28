@@ -1,0 +1,12 @@
+@inherits LayoutComponentBase
+@inject IAuthService Auth
+@inject NavigationManager Nav
+<header class="bg-slate-800 text-white">
+  <nav class="max-w-4xl mx-auto p-3 flex gap-4 items-center text-sm">
+    <b class="mr-auto">WashTrack Admin</b>
+    <a href="/admin">Dashboard</a>
+    <button @onclick="SignOut" class="underline">Sign out</button>
+  </nav>
+</header>
+<main class="max-w-4xl mx-auto p-4 space-y-4">@Body</main>
+@code { async Task SignOut() { await Auth.SignOutAsync(); Nav.NavigateTo("/"); } }

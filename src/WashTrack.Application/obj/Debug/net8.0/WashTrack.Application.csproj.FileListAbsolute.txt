@@ -1,0 +1,15 @@
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/bin/Debug/net8.0/WashTrack.Application.deps.json
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/bin/Debug/net8.0/WashTrack.Application.dll
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/bin/Debug/net8.0/WashTrack.Application.pdb
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/bin/Debug/net8.0/WashTrack.Domain.dll
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/bin/Debug/net8.0/WashTrack.Domain.pdb
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/WashTrack.Application.csproj.AssemblyReference.cache
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/WashTrack.Application.GeneratedMSBuildEditorConfig.editorconfig
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/WashTrack.Application.AssemblyInfoInputs.cache
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/WashTrack.Application.AssemblyInfo.cs
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/WashTrack.Application.csproj.CoreCompileInputs.cache
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/WashTrac.142E51B4.Up2Date
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/WashTrack.Application.dll
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/refint/WashTrack.Application.dll
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/WashTrack.Application.pdb
+/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Application/obj/Debug/net8.0/ref/WashTrack.Application.dll

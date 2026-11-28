@@ -1,0 +1,99 @@
+is_global = true
+build_property.TargetFramework = net8.0
+build_property.TargetPlatformMinVersion = 
+build_property.UsingMicrosoftNETSdkWeb = true
+build_property.ProjectTypeGuids = 
+build_property.InvariantGlobalization = 
+build_property.PlatformNeutralAssembly = 
+build_property.EnforceExtendedAnalyzerRules = 
+build_property._SupportedPlatformList = Linux,macOS,Windows
+build_property.RootNamespace = WashTrack.Web
+build_property.RootNamespace = WashTrack.Web
+build_property.ProjectDir = /home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.RazorLangVersion = 8.0
+build_property.SupportLocalizedComponentNames = 
+build_property.GenerateRazorMetadataSourceChecksumAttributes = 
+build_property.MSBuildProjectDirectory = /home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web
+build_property._RazorSourceGeneratorDebug = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Admin/AdminOrderQueue.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9BZG1pbi9BZG1pbk9yZGVyUXVldWUucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Admin/SlotCapacityPanel.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9BZG1pbi9TbG90Q2FwYWNpdHlQYW5lbC5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Admin/WorkloadPanel.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9BZG1pbi9Xb3JrbG9hZFBhbmVsLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/App.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9BcHAucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Booking/BookPickupForm.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9Cb29raW5nL0Jvb2tQaWNrdXBGb3JtLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/FabricCare/FabricLabelAdvisor.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9GYWJyaWNDYXJlL0ZhYnJpY0xhYmVsQWR2aXNvci5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Layouts/AdminLayout.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9MYXlvdXRzL0FkbWluTGF5b3V0LnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Layouts/UserLayout.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9MYXlvdXRzL1VzZXJMYXlvdXQucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Pages/Admin/AdminDashboard.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9QYWdlcy9BZG1pbi9BZG1pbkRhc2hib2FyZC5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Pages/Login.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9QYWdlcy9Mb2dpbi5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Pages/Register.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9QYWdlcy9SZWdpc3Rlci5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Pages/User/BookPage.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9QYWdlcy9Vc2VyL0Jvb2tQYWdlLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Pages/User/FabricCarePage.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9QYWdlcy9Vc2VyL0ZhYnJpY0NhcmVQYWdlLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Pages/User/MyOrders.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9QYWdlcy9Vc2VyL015T3JkZXJzLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Pages/User/WalletPage.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9QYWdlcy9Vc2VyL1dhbGxldFBhZ2UucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Routes.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9Sb3V0ZXMucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Tracking/OrderStageStepper.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9UcmFja2luZy9PcmRlclN0YWdlU3RlcHBlci5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Tracking/StageTimeline.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9UcmFja2luZy9TdGFnZVRpbWVsaW5lLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/Wallet/WalletCard.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9XYWxsZXQvV2FsbGV0Q2FyZC5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/Components/_Imports.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50cy9fSW1wb3J0cy5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 

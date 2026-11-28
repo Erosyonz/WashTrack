@@ -1,0 +1,39 @@
+{
+  "Version": 1,
+  "Hash": "7pk8IXpjNyGM7F8AGBx0zScsY52MvIRfuJytOhWUISY=",
+  "Source": "WashTrack.Web",
+  "BasePath": "_content/WashTrack.Web",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [
+    {
+      "Name": "WashTrack.Web/wwwroot",
+      "Source": "WashTrack.Web",
+      "ContentRoot": "/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/wwwroot/",
+      "BasePath": "_content/WashTrack.Web",
+      "Pattern": "**"
+    }
+  ],
+  "Assets": [
+    {
+      "Identity": "/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/wwwroot/css/app.min.css",
+      "SourceId": "WashTrack.Web",
+      "SourceType": "Discovered",
+      "ContentRoot": "/home/alleah/Documents/sirTabs/WashTrack-Supabase/src/WashTrack.Web/wwwroot/",
+      "BasePath": "_content/WashTrack.Web",
+      "RelativePath": "css/app.min.css",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot/css/app.min.css"
+    }
+  ]
+}

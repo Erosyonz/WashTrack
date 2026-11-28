@@ -1,0 +1,18 @@
+@inject IWorkloadEstimatorService Estimator
+@if (w != null)
+{
+<div class="bg-white rounded-xl shadow p-4 space-y-2 text-sm">
+  <div class="bg-teal-50 border border-teal-200 rounded p-2">@estimate?.Explanation</div>
+  <div class="flex flex-wrap gap-3">
+    <label>Washers <input class="border rounded p-1 w-16" type="number" @bind="w.ActiveWashers" /></label>
+    <label>Dryers <input class="border rounded p-1 w-16" type="number" @bind="w.ActiveDryers" /></label>
+    <label>Base minutes <input class="border rounded p-1 w-20" type="number" @bind="w.BaseTurnaroundMinutes" /></label>
+    <button class="bg-teal-600 text-white rounded px-3 py-1" @onclick="Save">Save</button>
+  </div>
+</div>
+}
+@code {
+    ShopWorkload? w; ReadyTimeEstimateDto? estimate;
+    protected override async Task OnInitializedAsync() { w = await Estimator.GetWorkloadAsync(); estimate = await Estimator.EstimateAsync(); }
+    async Task Save() { await Estimator.SaveWorkloadAsync(w!); estimate = await Estimator.EstimateAsync(); }
+}

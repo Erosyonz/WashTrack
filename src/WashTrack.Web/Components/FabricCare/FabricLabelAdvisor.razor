@@ -1,0 +1,21 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject IFabricCareAdvisorService Advisor
+<div class="bg-white rounded-xl shadow p-4 space-y-3">
+  <h2 class="font-semibold">Snap or upload a care label</h2>
+  <InputFile OnChange="Upload" accept="image/*" capture="environment" />
+  @if (busy) { <p class="text-sm">Reading your label...</p> }
+  @if (error != "") { <p class="text-sm text-red-600">@error</p> }
+  @if (result != null) { <p class="text-sm bg-amber-50 border border-amber-200 rounded p-2">@result.Summary</p> }
+  <button class="text-sm underline" @onclick="() => showGuide = !showGuide">@(showGuide ? "Hide" : "Show") symbol guide (manual lookup)</button>
+  @if (showGuide) { <ul class="text-sm space-y-1">@foreach (var s in CareGuide.All) { <li><b>@s.Symbol:</b> @s.Meaning</li> }</ul> }
+</div>
+@code {
+    FabricCareAnalysisDto? result; bool busy, showGuide; string error = "";
+    async Task Upload(InputFileChangeEventArgs e)
+    {
+        busy = true; error = "";
+        try { using var ms = new MemoryStream(); await e.File.OpenReadStream(5_000_000).CopyToAsync(ms); result = await Advisor.AnalyzeAsync(ms.ToArray(), e.File.Name); }
+        catch (Exception ex) { error = "Could not read that photo (max 5 MB). Try again or use the symbol guide. " + ex.Message; }
+        busy = false;
+    }
+}

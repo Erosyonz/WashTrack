@@ -1,0 +1,8 @@
+@inject ITrackingService Tracking
+@if (logs == null) { <p class="text-xs text-slate-500">Loading history...</p> }
+else { <ul class="text-xs text-slate-600 space-y-1">@foreach (var l in logs) { <li>@l.ChangedAt.ToLocalTime().ToString("MMM d h:mm tt") · @l.Stage @(string.IsNullOrWhiteSpace(l.Note) ? "" : "· " + l.Note)</li> }</ul> }
+@code {
+    [Parameter] public int OrderId { get; set; }
+    List<OrderStageLog>? logs;
+    protected override async Task OnParametersSetAsync() => logs = await Tracking.HistoryAsync(OrderId);
+}
