@@ -4,16 +4,13 @@
 @inject NavigationManager Nav
 
 <div class="min-h-screen bg-blue-50/70 text-slate-900 flex flex-col md:flex-row">
-  <aside class="w-full md:w-64 md:shrink-0 bg-gradient-to-b from-blue-900 via-blue-800 to-blue-950 text-white shadow-md flex flex-col justify-between">
+  <aside class="w-full md:w-64 md:shrink-0 md:sticky md:top-0 md:h-screen md:overflow-y-auto bg-gradient-to-b from-blue-900 via-blue-800 to-blue-950 text-white shadow-md flex flex-col justify-between">
     <div>
       <div class="px-5 py-5 border-b border-white/10 flex items-center justify-between md:block">
         <a href="/admin" class="flex items-center gap-2.5 group">
           <span class="h-3 w-3 rounded-full bg-amber-400 ring-4 ring-amber-400/25"></span>
           <span class="font-bold tracking-tight text-lg text-white group-hover:text-amber-200 transition-colors">
             WashTrack
-          </span>
-          <span class="bg-amber-400 text-blue-950 text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">
-            Admin
           </span>
         </a>
 
@@ -50,7 +47,7 @@
       <div class="mb-6 pb-4 border-b border-blue-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <h1 class="text-xl sm:text-2xl font-bold text-blue-950 tracking-tight">Operations Control</h1>
-          <p class="text-xs sm:text-sm text-slate-600">Manage pickup slot limits and live shop turnaround parameters.</p>
+          <p class="text-xs sm:text-sm text-slate-600">Manage pickup windows, penalties, and live shop turnaround parameters.</p>
         </div>
         <span class="inline-flex items-center gap-1.5 self-start sm:self-auto bg-white border border-blue-200 text-blue-800 text-xs font-semibold px-3 py-1.5 rounded-full shadow-2xs">
           <span class="h-2 w-2 rounded-full bg-amber-400"></span>

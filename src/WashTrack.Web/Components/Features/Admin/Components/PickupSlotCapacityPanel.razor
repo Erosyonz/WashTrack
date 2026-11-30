@@ -1,77 +1,260 @@
 @namespace WashTrack.Web.Components
-@inject ICatalogService Catalog
+@inject IOrderService Orders
 
 <section class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
-  <div class="px-5 py-4 bg-gradient-to-r from-blue-50 to-white border-b border-blue-100 flex items-center justify-between gap-3">
-    <div>
-      <h3 class="text-base font-bold text-blue-950">Pickup slot capacity</h3>
-      <p class="text-xs text-slate-500">Adjust maximum bookings per time window.</p>
+
+  <!-- HEADER -->
+  <div class="px-5 py-4 bg-gradient-to-r from-blue-50 via-blue-50/50 to-white border-b border-blue-100 flex flex-wrap items-center justify-between gap-3">
+    <div class="space-y-0.5">
+      <h3 class="text-base font-extrabold text-blue-950 tracking-tight">
+        Shop Pickup Queue
+      </h3>
+      <p class="text-xs text-slate-600">
+        Orders for shop pickup · 3-day free window, then ₱100 / 24h penalty once Ready.
+      </p>
     </div>
-    <span class="bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold px-2.5 py-1 rounded-full">
-      @(slots?.Count ?? 0) slots
+
+    <span class="rounded-full bg-blue-900 text-amber-300 text-xs font-bold px-3 py-1">
+      @filteredPickupOrders.Count @(filteredPickupOrders.Count == 1 ? "Order" : "Orders")
     </span>
   </div>
 
+  <!-- FILTER NAVBAR & SORT CONTROLS -->
+  <div class="px-5 py-3 bg-blue-50/40 border-b border-blue-100 flex flex-wrap items-center justify-between gap-3">
+    <nav aria-label="Pickup penalty filter" class="flex flex-wrap items-center gap-1.5">
+      <button type="button"
+              class="@FilterNavClass(PenaltyFilter.All)"
+              @onclick="() => filter = PenaltyFilter.All">
+        All Pickup (@pickupOrders.Count)
+      </button>
+
+      <button type="button"
+              class="@FilterNavClass(PenaltyFilter.WithPenalty)"
+              @onclick="() => filter = PenaltyFilter.WithPenalty">
+        With Penalty (@penaltyCount)
+      </button>
+
+      <button type="button"
+              class="@FilterNavClass(PenaltyFilter.NoPenalty)"
+              @onclick="() => filter = PenaltyFilter.NoPenalty">
+        No Penalty (@noPenaltyCount)
+      </button>
+    </nav>
+
+    <div class="flex items-center gap-2 text-xs">
+      <span class="font-semibold text-blue-900">Sort:</span>
+      <button type="button"
+              class="@SortButtonClass(SortMode.Earliest)"
+              @onclick="() => sortMode = SortMode.Earliest">
+        Earliest
+      </button>
+      <button type="button"
+              class="@SortButtonClass(SortMode.Longest)"
+              @onclick="() => sortMode = SortMode.Longest">
+        Longest
+      </button>
+    </div>
+  </div>
+
+  <!-- BODY -->
   <div class="p-5">
-    @if (slots == null)
+    @if (orders == null)
     {
-      <div class="py-6 text-center text-sm text-slate-500">Loading pickup slots...</div>
+      <div class="py-8 text-center text-sm text-slate-500">Loading pickup orders...</div>
     }
-    else if (slots.Count == 0)
+    else if (filteredPickupOrders.Count == 0)
     {
-      <div class="py-6 text-center text-sm text-slate-500 bg-blue-50/50 rounded-xl border border-dashed border-blue-200">
-        No open pickup slots available.
+      <div class="py-8 text-center text-sm text-slate-500 bg-blue-50/50 rounded-xl border border-dashed border-blue-200">
+        No shop pickup orders match this filter.
       </div>
     }
     else
     {
-      <div class="divide-y divide-blue-50">
-        @foreach (var s in slots)
+      <div class="space-y-3">
+        @foreach (var item in filteredPickupOrders)
         {
-          var isFull = s.CurrentBookings >= s.MaxBookings;
-          <div class="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="space-y-1">
-              <div class="text-sm font-semibold text-slate-900">
-                @s.SlotDate.ToString("ddd MMM d")
-                <span class="mx-1.5 text-blue-300">•</span>
-                <span class="text-blue-800">@s.WindowLabel</span>
-              </div>
-              <div class="flex items-center gap-2 text-xs">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-800">
-                  Booked @s.CurrentBookings / @s.MaxBookings
+          var o = item.Order;
+          var hasPenalty = item.PenaltyAmount > 0;
+
+          <div class="rounded-xl border @(hasPenalty ? "border-amber-300 bg-amber-50/40" : "border-blue-100 bg-white") p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-extrabold text-blue-950">@o.TrackingCode</span>
+                <span class="text-slate-300 font-bold">·</span>
+                <span class="text-sm font-bold text-blue-800">₱@((o.TotalAmount + item.PenaltyAmount).ToString("N2"))</span>
+
+                <span class="rounded-full bg-blue-100 text-blue-900 text-[11px] font-bold px-2.5 py-0.5">
+                  @o.CurrentStage
                 </span>
-                @if (isFull)
+
+                @if (hasPenalty)
                 {
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-amber-300 text-blue-950">
-                    At capacity
+                  <span class="rounded-full bg-amber-400 text-blue-950 text-[11px] font-extrabold px-2.5 py-0.5">
+                    +₱@item.PenaltyAmount.ToString("N0") Penalty (@item.OverduePeriods × 24h)
+                  </span>
+                }
+                else
+                {
+                  <span class="rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold px-2.5 py-0.5">
+                    No Penalty
+                  </span>
+                }
+              </div>
+
+              <div class="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span><strong class="text-blue-900">Address:</strong> @o.PickupAddress</span>
+                @if (item.ReferenceTime is { } dt)
+                {
+                  <span>
+                    <strong class="text-blue-900">@(item.IsReady ? "Ready:" : "Created:")</strong>
+                    @dt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
                   </span>
                 }
               </div>
             </div>
 
-            <div class="flex items-center gap-2 self-end sm:self-center">
-              <label class="sr-only" for="slot-@s.Id">Max bookings for @s.WindowLabel</label>
-              <input id="slot-@s.Id"
-                     class="w-20 rounded-xl border border-blue-200 bg-blue-50/40 px-3 py-1.5 text-sm font-semibold text-blue-950 text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition"
-                     type="number"
-                     min="0"
-                     @bind="s.MaxBookings" />
-              <button type="button"
-                      class="px-3.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-2xs transition cursor-pointer"
-                      @onclick="() => Catalog.UpdateSlotCapacityAsync(s.Id, s.MaxBookings)">
-                Save
-              </button>
+            <div class="text-left sm:text-right shrink-0 space-y-0.5">
+              @if (item.IsReady)
+              {
+                <div class="text-xs font-bold @(hasPenalty ? "text-amber-900" : "text-blue-800")">
+                  @FormatElapsed(item.ReferenceTime)
+                </div>
+                <div class="text-[11px] text-slate-500">
+                  @if (hasPenalty)
+                  {
+                    <span>Base ₱@o.TotalAmount.ToString("N2") + ₱@item.PenaltyAmount.ToString("N2")</span>
+                  }
+                  else
+                  {
+                    <span>Within 3-day window</span>
+                  }
+                </div>
+              }
+              else
+              {
+                <div class="text-xs font-semibold text-slate-500">Not marked Ready yet</div>
+              }
             </div>
+
           </div>
         }
       </div>
     }
   </div>
+
 </section>
 
 @code {
-    List<TimeSlot>? slots;
+    private enum PenaltyFilter { All, WithPenalty, NoPenalty }
+    private enum SortMode { Earliest, Longest }
+
+    private sealed record PickupOrderRow(
+        LaundryOrder Order,
+        bool IsReady,
+        DateTimeOffset? ReferenceTime,
+        int OverduePeriods,
+        decimal PenaltyAmount
+    );
+
+    private List<LaundryOrder>? orders;
+    private PenaltyFilter filter = PenaltyFilter.All;
+    private SortMode sortMode = SortMode.Earliest;
 
     protected override async Task OnInitializedAsync()
-        => slots = await Catalog.OpenSlotsAsync();
+        => orders = await Orders.AllOrdersAsync();
+
+    private List<PickupOrderRow> pickupOrders
+    {
+        get
+        {
+            if (orders == null) return new();
+
+            var now = DateTimeOffset.UtcNow;
+            return orders
+                .Where(o => string.Equals(GetFulfillmentType(o), "Pickup", StringComparison.OrdinalIgnoreCase))
+                .Select(o =>
+                {
+                    var isReady = o.CurrentStage == OrderStage.Ready || o.CurrentStage == OrderStage.OutForDelivery;
+                    var readyAt = GetReadyAt(o);
+                    var createdAt = GetCreatedAt(o);
+                    var refTime = isReady ? (readyAt ?? createdAt) : createdAt;
+
+                    int periods = 0;
+                    if (o.CurrentStage != OrderStage.Completed && readyAt is { } r)
+                    {
+                        var graceEnd = r.AddDays(3);
+                        var overdue = now - graceEnd;
+                        if (overdue > TimeSpan.Zero)
+                            periods = (int)Math.Ceiling(overdue.TotalHours / 24.0);
+                    }
+
+                    return new PickupOrderRow(o, isReady, refTime, periods, periods * 100m);
+                })
+                .ToList();
+        }
+    }
+
+    private int penaltyCount => pickupOrders.Count(x => x.PenaltyAmount > 0);
+    private int noPenaltyCount => pickupOrders.Count(x => x.PenaltyAmount == 0);
+
+    private List<PickupOrderRow> filteredPickupOrders
+    {
+        get
+        {
+            var query = filter switch
+            {
+                PenaltyFilter.WithPenalty => pickupOrders.Where(x => x.PenaltyAmount > 0),
+                PenaltyFilter.NoPenalty => pickupOrders.Where(x => x.PenaltyAmount == 0),
+                _ => pickupOrders.AsEnumerable()
+            };
+
+            query = sortMode == SortMode.Earliest
+                ? query.OrderBy(x => x.ReferenceTime ?? DateTimeOffset.MaxValue).ThenBy(x => x.Order.Id)
+                : query.OrderByDescending(x => x.OverduePeriods).ThenBy(x => x.ReferenceTime ?? DateTimeOffset.MaxValue);
+
+            return query.ToList();
+        }
+    }
+
+    private static string FormatElapsed(DateTimeOffset? since)
+    {
+        if (since is null) return "";
+        var span = DateTimeOffset.UtcNow - since.Value;
+        if (span.TotalHours < 1) return $"{Math.Max(1, (int)span.TotalMinutes)}m since Ready";
+        if (span.TotalDays < 1) return $"{(int)span.TotalHours}h since Ready";
+        return $"{span.TotalDays:0.#}d since Ready";
+    }
+
+    private static string GetFulfillmentType(LaundryOrder order)
+    {
+        var prop = order.GetType().GetProperty("FulfillmentType");
+        return prop?.GetValue(order)?.ToString() ?? "Delivery";
+    }
+
+    private static DateTimeOffset? GetReadyAt(LaundryOrder order)
+    {
+        var prop = order.GetType().GetProperty("ReadyAt");
+        if (prop?.GetValue(order) is DateTimeOffset dto) return dto;
+        if (prop?.GetValue(order) is DateTime dt) return new DateTimeOffset(dt.ToUniversalTime(), TimeSpan.Zero);
+        return null;
+    }
+
+    private static DateTimeOffset? GetCreatedAt(LaundryOrder order)
+    {
+        var prop = order.GetType().GetProperty("CreatedAt");
+        if (prop?.GetValue(order) is DateTimeOffset dto) return dto;
+        if (prop?.GetValue(order) is DateTime dt) return new DateTimeOffset(dt.ToUniversalTime(), TimeSpan.Zero);
+        return null;
+    }
+
+    private string FilterNavClass(PenaltyFilter target) =>
+        filter == target
+            ? "rounded-xl bg-blue-900 text-amber-300 text-xs font-bold px-3.5 py-1.5 shadow-2xs transition cursor-pointer"
+            : "rounded-xl bg-white hover:bg-blue-100/70 text-blue-900 border border-blue-200 text-xs font-semibold px-3.5 py-1.5 transition cursor-pointer";
+
+    private string SortButtonClass(SortMode mode) =>
+        sortMode == mode
+            ? "rounded-lg bg-amber-400 text-blue-950 text-xs font-extrabold px-3 py-1 transition cursor-pointer"
+            : "rounded-lg bg-white hover:bg-amber-50 text-blue-900 border border-blue-200 text-xs font-semibold px-3 py-1 transition cursor-pointer";
 }
