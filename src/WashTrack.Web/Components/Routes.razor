@@ -1,0 +1,9 @@
+@namespace WashTrack.Web.Components
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData">
+            <NotAuthorized><p class="p-8 text-center text-red-600">Please <a class="underline" href="/">sign in</a> first.</p></NotAuthorized>
+        </AuthorizeRouteView>
+    </Found>
+    <NotFound><p class="p-8">Page not found.</p></NotFound>
+</Router>

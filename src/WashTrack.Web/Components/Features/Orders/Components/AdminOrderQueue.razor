@@ -1,0 +1,24 @@
+@namespace WashTrack.Web.Components
+@inject IOrderService Orders
+@inject ITrackingService Tracking
+<div class="space-y-3">
+  <div class="flex gap-2 items-center text-sm"><span>Staff note for next stage change:</span><input class="border rounded p-1 flex-1" @bind="note" /></div>
+  @if (orders == null) { <p>Loading...</p> }
+  else foreach (var o in orders)
+  {
+    <div class="bg-white rounded-xl shadow p-4">
+      <div class="flex justify-between flex-wrap gap-2"><b>@o.TrackingCode · ₱@o.TotalAmount.ToString("N2")</b><span class="text-xs rounded-full bg-slate-100 px-2 py-1">@o.PaymentMethod · @o.PaymentStatus</span></div>
+      <OrderStageStepper Current="o.CurrentStage" />
+      <div class="flex gap-2">
+        @if (o.CurrentStage != OrderStage.Completed) { <button class="bg-teal-600 text-white rounded px-3 py-1 text-sm" @onclick="() => Advance(o.Id)">Advance stage</button> }
+        @if (o.PaymentStatus == PaymentStatus.CodUncollected) { <button class="bg-amber-500 text-white rounded px-3 py-1 text-sm" @onclick="() => Collect(o.Id)">Mark COD collected</button> }
+      </div>
+    </div>
+  }
+</div>
+@code {
+    List<LaundryOrder>? orders; string note = "";
+    protected override async Task OnInitializedAsync() => orders = await Orders.AllOrdersAsync();
+    async Task Advance(int id) { await Tracking.AdvanceAsync(id, note); note = ""; orders = await Orders.AllOrdersAsync(); }
+    async Task Collect(int id) { await Tracking.MarkCodCollectedAsync(id); orders = await Orders.AllOrdersAsync(); }
+}

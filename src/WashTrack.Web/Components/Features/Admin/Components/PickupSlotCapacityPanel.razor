@@ -1,0 +1,77 @@
+@namespace WashTrack.Web.Components
+@inject ICatalogService Catalog
+
+<section class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
+  <div class="px-5 py-4 bg-gradient-to-r from-blue-50 to-white border-b border-blue-100 flex items-center justify-between gap-3">
+    <div>
+      <h3 class="text-base font-bold text-blue-950">Pickup slot capacity</h3>
+      <p class="text-xs text-slate-500">Adjust maximum bookings per time window.</p>
+    </div>
+    <span class="bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold px-2.5 py-1 rounded-full">
+      @(slots?.Count ?? 0) slots
+    </span>
+  </div>
+
+  <div class="p-5">
+    @if (slots == null)
+    {
+      <div class="py-6 text-center text-sm text-slate-500">Loading pickup slots...</div>
+    }
+    else if (slots.Count == 0)
+    {
+      <div class="py-6 text-center text-sm text-slate-500 bg-blue-50/50 rounded-xl border border-dashed border-blue-200">
+        No open pickup slots available.
+      </div>
+    }
+    else
+    {
+      <div class="divide-y divide-blue-50">
+        @foreach (var s in slots)
+        {
+          var isFull = s.CurrentBookings >= s.MaxBookings;
+          <div class="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900">
+                @s.SlotDate.ToString("ddd MMM d")
+                <span class="mx-1.5 text-blue-300">•</span>
+                <span class="text-blue-800">@s.WindowLabel</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-800">
+                  Booked @s.CurrentBookings / @s.MaxBookings
+                </span>
+                @if (isFull)
+                {
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-amber-300 text-blue-950">
+                    At capacity
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 self-end sm:self-center">
+              <label class="sr-only" for="slot-@s.Id">Max bookings for @s.WindowLabel</label>
+              <input id="slot-@s.Id"
+                     class="w-20 rounded-xl border border-blue-200 bg-blue-50/40 px-3 py-1.5 text-sm font-semibold text-blue-950 text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition"
+                     type="number"
+                     min="0"
+                     @bind="s.MaxBookings" />
+              <button type="button"
+                      class="px-3.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-2xs transition cursor-pointer"
+                      @onclick="() => Catalog.UpdateSlotCapacityAsync(s.Id, s.MaxBookings)">
+                Save
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+@code {
+    List<TimeSlot>? slots;
+
+    protected override async Task OnInitializedAsync()
+        => slots = await Catalog.OpenSlotsAsync();
+}

@@ -1,0 +1,2 @@
+{ "scripts": { "css:build": "tailwindcss -i ./Styles/app.css -o ./wwwroot/css/app.min.css --minify", "css:watch": "tailwindcss -i ./Styles/app.css -o ./wwwroot/css/app.min.css --watch" },
+  "devDependencies": { "tailwindcss": "^3.4.0" } }

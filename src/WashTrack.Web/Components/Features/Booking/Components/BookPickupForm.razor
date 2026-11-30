@@ -1,0 +1,548 @@
+@namespace WashTrack.Web.Components.Features.Booking.Components
+
+@using WashTrack.Application
+@using WashTrack.Domain
+@inject ICatalogService Catalog
+@inject IOrderService Orders
+@inject IWorkloadEstimatorService Estimator
+@inject NavigationManager Nav
+
+<div class="space-y-6">
+
+    <!-- PAGE HEADING -->
+    <section class="bg-white rounded-2xl border border-blue-100 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <span class="bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full">
+                WashTrack Services
+            </span>
+            <span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                4 Steps
+            </span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-blue-950 tracking-tight">
+            Book a Pickup
+        </h2>
+        <p class="mt-1.5 text-xs sm:text-sm text-slate-600">
+            Enter your pickup details and select your services. Turnaround is estimated from live shop workload and laundry weight.
+        </p>
+    </section>
+
+    <!-- STEP 01: PICKUP ADDRESS -->
+    <section class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-blue-50 to-white border-b border-blue-100 flex items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-blue-950">
+                01. Pickup Address
+            </h3>
+            <span class="text-xs font-semibold text-blue-700">Step 1 of 4</span>
+        </div>
+
+        <div class="p-5 space-y-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wide text-blue-900 mb-1.5">
+                    Complete Address
+                </label>
+                <textarea @bind="address"
+                          rows="3"
+                          placeholder="Enter your complete pickup address"
+                          class="w-full rounded-xl border border-blue-200 bg-blue-50/40 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wide text-blue-900 mb-1.5">
+                    Landmark / Special Instructions
+                </label>
+                <input @bind="landmark"
+                       placeholder="Optional landmark or instructions"
+                       class="w-full rounded-xl border border-blue-200 bg-blue-50/40 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition" />
+            </div>
+        </div>
+    </section>
+
+    <!-- STEP 02: LAUNDRY SERVICES -->
+    <section class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-blue-50 to-white border-b border-blue-100 flex items-center justify-between gap-2">
+            <div>
+                <h3 class="text-base font-bold text-blue-950">
+                    02. Laundry Services
+                </h3>
+                <p class="text-xs text-slate-500">
+                    Select the quantity of Wash &amp; Fold laundry.
+                </p>
+            </div>
+            <span class="text-xs font-semibold text-blue-700">Step 2 of 4</span>
+        </div>
+
+        <div class="p-5">
+            @if (services == null)
+            {
+                <div class="py-6 text-center text-sm text-slate-500">Loading services...</div>
+            }
+            else if (washFoldService == null || detergentService == null)
+            {
+                <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                    Required services could not be found in your catalog.
+                    Please check that Wash &amp; Fold and Detergent + Fabric Conditioner
+                    are active in Supabase.
+                </div>
+            }
+            else
+            {
+                <div class="space-y-4">
+
+                    <!-- WASH & FOLD -->
+                    <div class="rounded-xl border border-blue-100 bg-white p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-4">
+                            <div>
+                                <h4 class="font-bold text-blue-950 text-sm sm:text-base">
+                                    @washFoldService.Name
+                                </h4>
+                                <p class="mt-0.5 text-xs sm:text-sm text-slate-600">
+                                    ₱@washFoldService.PricePerUnit.ToString("N2")
+                                    / @washFoldService.UnitLabel
+                                </p>
+                            </div>
+
+                            <div class="flex items-center gap-2.5">
+                                <label class="text-xs font-semibold uppercase tracking-wide text-blue-900">
+                                    Quantity (kg)
+                                </label>
+                                <input type="number"
+                                       min="0"
+                                       step="0.5"
+                                       value="@Qty(washFoldService.Id)"
+                                       @onchange="async e => await SetQty(washFoldService.Id, e.Value)"
+                                       class="w-24 rounded-xl border border-blue-200 bg-blue-50/40 px-3 py-1.5 text-sm font-semibold text-blue-950 text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MANDATORY DETERGENT -->
+                    <div class="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-4">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h4 class="font-bold text-blue-950 text-sm sm:text-base">
+                                        Detergent + Fabric Conditioner
+                                    </h4>
+                                    <span class="bg-amber-200/80 text-blue-950 text-[11px] font-bold px-2 py-0.5 rounded-full">
+                                        Mandatory
+                                    </span>
+                                </div>
+                                <p class="mt-0.5 text-xs sm:text-sm text-slate-600">
+                                    ₱@detergentService.PricePerUnit.ToString("N2")
+                                    / load
+                                </p>
+                                <p class="mt-1 text-xs font-medium text-blue-800">
+                                    Automatically included: 1 load per kg of Wash &amp; Fold.
+                                </p>
+                            </div>
+
+                            <div class="text-right">
+                                <p class="font-bold text-blue-950 text-sm sm:text-base">
+                                    @Qty(washFoldService.Id).ToString("0.##") loads
+                                </p>
+                                <p class="text-xs sm:text-sm font-semibold text-blue-800">
+                                    ₱@DetergentTotal.ToString("N2")
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            }
+        </div>
+    </section>
+
+    <!-- WORKLOAD & LONGEST PROCESSING / PICKUP ESTIMATE (BELOW LAUNDRY SERVICES) -->
+    @if (estimate != null)
+    {
+        <section class="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0"></span>
+                    <h3 class="font-bold text-blue-950 text-sm sm:text-base">
+                        Estimated Completion &amp; Pickup Window
+                    </h3>
+                </div>
+                <span class="rounded-full bg-amber-300/80 border border-amber-400 px-3 py-1 text-xs font-bold text-blue-950">
+                    @estimate.Level
+                </span>
+            </div>
+
+            <p class="mt-2 text-xs sm:text-sm font-semibold text-blue-950">
+                Estimated Ready / Done: @estimate.ReadyAt.ToLocalTime().ToString("MMMM dd, yyyy hh:mm tt")
+            </p>
+
+            <p class="mt-1 text-xs text-slate-700">
+                Includes @extraMinutesAdded min added for @WashFoldQuantity.ToString("0.##") kg and current shop workload.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(estimate.Explanation))
+            {
+                <p class="mt-1 text-xs text-slate-700">
+                    @estimate.Explanation
+                </p>
+            }
+        </section>
+    }
+
+    <!-- STEP 03: PAYMENT METHOD -->
+    <section class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-blue-50 to-white border-b border-blue-100 flex items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-blue-950">
+                03. Payment Method
+            </h3>
+            <span class="text-xs font-semibold text-blue-700">Step 3 of 4</span>
+        </div>
+
+        <div class="p-5">
+            <div class="grid gap-3 sm:grid-cols-2">
+
+                <button type="button"
+                        class="@PaymentCardClass(PaymentMethod.COD)"
+                        @onclick="() => SelectPayment(PaymentMethod.COD)">
+                    <span class="block font-bold text-blue-950 text-sm">
+                        Cash on Delivery
+                    </span>
+                    <span class="mt-1 block text-xs text-slate-600">
+                        Pay when your laundry is collected or delivered.
+                    </span>
+                </button>
+
+                <button type="button"
+                        class="@PaymentCardClass(QrPhMethod)"
+                        @onclick="() => SelectPayment(QrPhMethod)">
+                    <span class="block font-bold text-blue-950 text-sm">
+                        QR Ph
+                    </span>
+                    <span class="mt-1 block text-xs text-slate-600">
+                        Pay via QR Ph using GCash, Maya, or any participating bank/e-wallet.
+                    </span>
+                </button>
+
+            </div>
+
+            @if (method != PaymentMethod.COD)
+            {
+                <div class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-blue-950">
+                    <p class="font-bold">Scan to Pay with QR Ph</p>
+                    <p class="mt-1 text-xs text-slate-700">
+                        Amount due: <span class="font-bold text-blue-950">₱@total.ToString("N2")</span>. Your order will stay pending until payment is verified.
+                    </p>
+
+                    @* Replace with your dynamic QR image URL, base64 data URI, or QR component *@
+                    <img src="/images/qrph-placeholder.png"
+                         alt="QR Ph Payment Code"
+                         class="mt-3 h-48 w-48 rounded-xl border border-amber-300 bg-white p-2 object-contain shadow-sm" />
+                </div>
+            }
+        </div>
+    </section>
+
+    <!-- STEP 04: ORDER SUMMARY -->
+    <section class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-blue-50 to-white border-b border-blue-100 flex items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-blue-950">
+                04. Order Summary
+            </h3>
+            <span class="text-xs font-semibold text-blue-700">Step 4 of 4</span>
+        </div>
+
+        <div class="p-5">
+            <div class="space-y-3 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-slate-600">Wash &amp; Fold</span>
+                    <span class="font-semibold text-blue-950">
+                        ₱@WashFoldTotal.ToString("N2")
+                    </span>
+                </div>
+
+                <div class="flex justify-between">
+                    <span class="text-slate-600">
+                        Detergent + Fabric Conditioner
+                    </span>
+                    <span class="font-semibold text-blue-950">
+                        ₱@DetergentTotal.ToString("N2")
+                    </span>
+                </div>
+
+                <div class="flex justify-between">
+                    <span class="text-slate-600">Payment Method</span>
+                    <span class="font-semibold text-blue-950">
+                        @PaymentLabel(method)
+                    </span>
+                </div>
+
+                <div class="border-t border-blue-100 pt-4">
+                    <div class="flex items-baseline justify-between text-lg font-extrabold">
+                        <span class="text-blue-950">Total Amount</span>
+                        <span class="text-blue-700">
+                            ₱@total.ToString("N2")
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(message))
+            {
+                <div class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    @message
+                </div>
+            }
+
+            <button type="button"
+                    class="mt-6 w-full rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-slate-300 disabled:text-slate-600 py-3 px-4 font-bold text-blue-950 shadow-sm transition cursor-pointer"
+                    disabled="@busy"
+                    @onclick="Submit">
+                @(busy ? "Processing Order..." : "Place Order")
+            </button>
+        </div>
+    </section>
+
+</div>
+
+@code {
+    private List<LaundryServiceItem>? services;
+    private ReadyTimeEstimateDto? estimate;
+    private ShopWorkload? workload;
+
+    private string address = "";
+    private string landmark = "";
+    private string message = "";
+
+    private double? lat;
+    private double? lng;
+
+    private bool busy;
+    private int extraMinutesAdded;
+    private PaymentMethod method = PaymentMethod.COD;
+    private List<TimeSlot>? slots;
+
+    // Use PaymentMethod.QrPh if defined on your enum; otherwise map QR Ph to a single existing enum value like PaymentMethod.GCash
+    private const PaymentMethod QrPhMethod = PaymentMethod.GCash;
+
+    private string PaymentLabel(PaymentMethod selected) =>
+        selected == PaymentMethod.COD ? "Cash on Delivery" : "QR Ph";
+
+    private LaundryServiceItem? washFoldService =>
+        services?.FirstOrDefault(s =>
+            string.Equals(
+                s.Name?.Trim(),
+                "Wash & Fold",
+                StringComparison.OrdinalIgnoreCase));
+
+    private LaundryServiceItem? detergentService =>
+        services?.FirstOrDefault(s =>
+            string.Equals(
+                s.Name?.Trim(),
+                "Detergent + Fabric Conditioner",
+                StringComparison.OrdinalIgnoreCase));
+
+    private decimal WashFoldQuantity =>
+        washFoldService == null ? 0 : Qty(washFoldService.Id);
+
+    private decimal WashFoldTotal =>
+        washFoldService == null
+            ? 0
+            : WashFoldQuantity * washFoldService.PricePerUnit;
+
+    private decimal DetergentTotal =>
+        detergentService == null
+            ? 0
+            : WashFoldQuantity * detergentService.PricePerUnit;
+
+    private decimal total => WashFoldTotal + DetergentTotal;
+
+    private Dictionary<int, decimal> qty = new();
+
+    private decimal Qty(int id) =>
+        qty.GetValueOrDefault(id);
+
+    // Calculates longest processing time from laundry weight (kg) + ShopWorkload properties
+    private int CalculateExtraMinutes(decimal kg, ShopWorkload? currentWorkload)
+    {
+        if (kg <= 0)
+            return 0;
+
+        var activeWashers = Math.Max(1, currentWorkload?.ActiveWashers ?? 4);
+        var activeDryers = Math.Max(1, currentWorkload?.ActiveDryers ?? 4);
+        var bottleneckPairs = Math.Min(activeWashers, activeDryers);
+
+        var baseTurnaround = Math.Max(30, currentWorkload?.BaseTurnaroundMinutes ?? 150);
+        var ordersInQueue = Math.Max(0, currentWorkload?.OrdersInQueue ?? 0);
+
+        // Queue waves ahead based on the limiting machine type (washers vs. dryers)
+        var queueWaves = (decimal)ordersInQueue / bottleneckPairs;
+
+        // Base processing time for the customer's kilograms
+        var weightMinutes = kg * 15m;
+
+        // Worst-case queue delay + weight processing compounded by queue heaviness
+        var queueDelayMinutes = queueWaves * (baseTurnaround * 0.5m);
+        var heavinessMultiplier = 1m + (queueWaves * 0.25m);
+
+        return (int)Math.Ceiling((weightMinutes * heavinessMultiplier) + queueDelayMinutes);
+    }
+
+    private async Task RefreshEstimateAsync()
+    {
+        extraMinutesAdded = CalculateExtraMinutes(WashFoldQuantity, workload);
+        estimate = await Estimator.EstimateAsync(extraMinutesAdded);
+    }
+
+    private async Task SetQty(int id, object? value)
+    {
+        if (!decimal.TryParse(value?.ToString(), out var parsed))
+        {
+            qty[id] = 0;
+        }
+        else
+        {
+            qty[id] = Math.Max(0, parsed);
+        }
+
+        await RefreshEstimateAsync();
+    }
+
+    private List<OrderLineSelection> Lines()
+    {
+        var lines = new List<OrderLineSelection>();
+
+        if (washFoldService == null || detergentService == null)
+            return lines;
+
+        var quantity = WashFoldQuantity;
+
+        if (quantity <= 0)
+            return lines;
+
+        lines.Add(new OrderLineSelection(
+            washFoldService.Id,
+            quantity));
+
+        lines.Add(new OrderLineSelection(
+            detergentService.Id,
+            quantity));
+
+        return lines;
+    }
+
+    private void SelectPayment(PaymentMethod selected)
+    {
+        method = selected;
+    }
+
+    private string PaymentCardClass(PaymentMethod selected)
+    {
+        return method == selected
+            ? "w-full text-left border-2 border-amber-400 bg-amber-50/60 rounded-xl p-4 transition cursor-pointer"
+            : "w-full text-left border border-blue-100 bg-white hover:border-blue-300 hover:bg-blue-50/40 rounded-xl p-4 transition cursor-pointer";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            services = await Catalog.ActiveServicesAsync();
+            slots = await Catalog.OpenSlotsAsync();
+            workload = await Estimator.GetWorkloadAsync();
+            await RefreshEstimateAsync();
+        }
+        catch (Exception ex)
+        {
+            message = "Unable to load booking information: " + ex.Message;
+        }
+    }
+
+    private async Task Submit()
+    {
+        if (busy)
+            return;
+
+        message = "";
+
+        if (services == null ||
+            washFoldService == null ||
+            detergentService == null)
+        {
+            message = "Wash & Fold or Detergent + Fabric Conditioner is missing from your active service catalog.";
+            return;
+        }
+
+        if (detergentService.PricePerUnit != 25m)
+        {
+            message = "The detergent service price must be ₱25.00 per load in your Supabase catalog.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            message = "Please enter your pickup address.";
+            return;
+        }
+
+        if (WashFoldQuantity <= 0)
+        {
+            message = "Please enter a Wash & Fold quantity greater than zero.";
+            return;
+        }
+
+        if (WashFoldQuantity > 1000)
+        {
+            message = "Please enter a valid laundry quantity.";
+            return;
+        }
+
+        var selectedLines = Lines();
+
+        if (selectedLines.Count != 2)
+        {
+            message = "Unable to calculate your laundry services.";
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            var resolvedSlotId = slots?.FirstOrDefault()?.Id ?? 0;
+
+            if (resolvedSlotId <= 0)
+            {
+                message = "No open pickup schedule is currently available in the system.";
+                return;
+            }
+
+            var request = new CreateOrderRequest(
+                resolvedSlotId,
+                address.Trim(),
+                lat,
+                lng,
+                landmark.Trim(),
+                selectedLines,
+                method,
+                null,
+                null
+            );
+
+            OrderCreationResult result =
+                await Orders.CreateOrderAsync(request);
+
+            if (!result.Success)
+            {
+                message = result.Error ?? "Unable to create your order.";
+                return;
+            }
+
+            Nav.NavigateTo("/orders");
+        }
+        catch (Exception ex)
+        {
+            message = "Unable to place your order: " + ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

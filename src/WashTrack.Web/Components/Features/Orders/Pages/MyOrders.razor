@@ -1,0 +1,18 @@
+@namespace WashTrack.Web.Components
+@page "/orders"
+@attribute [Authorize(Roles = "User")]
+@layout CustomerLayout
+@inject IOrderService Orders
+@if (orders == null) { <p>Loading...</p> }
+else if (orders.Count == 0) { <p class="text-slate-500">No orders yet. <a class="underline" href="/book">Book a pickup</a>.</p> }
+else foreach (var o in orders)
+{
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="flex justify-between"><b>@o.TrackingCode</b><span class="text-xs rounded-full bg-slate-100 px-2 py-1">@o.PaymentStatus</span></div>
+    <OrderStageStepper Current="o.CurrentStage" />
+    <div class="text-sm">Total ₱@o.TotalAmount.ToString("N2")@(o.EstimatedReadyAt is { } t ? $" · ready by {t.ToLocalTime():MMM d h:mm tt}" : "")</div>
+    <button class="text-xs underline mt-1" @onclick="() => open = open == o.Id ? 0 : o.Id">History</button>
+    @if (open == o.Id) { <OrderStageTimeline OrderId="o.Id" /> }
+  </div>
+}
+@code { List<LaundryOrder>? orders; int open; protected override async Task OnInitializedAsync() => orders = await Orders.MyOrdersAsync(); }

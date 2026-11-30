@@ -1,0 +1,14 @@
+@namespace WashTrack.Web.Components
+@page "/admin"
+@attribute [Authorize(Roles = "Admin")]
+@using WashTrack.Web.Components
+@layout AdminLayout
+
+<div class="space-y-6">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <ShopWorkloadPanel />
+    <PickupSlotCapacityPanel />
+  </div>
+
+  <AdminOrderQueue />
+</div>
