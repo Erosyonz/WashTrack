@@ -1,3 +1,4 @@
+
 @namespace WashTrack.Web.Components
 @page "/orders"
 @attribute [Authorize(Roles = "User")]
@@ -69,9 +70,13 @@
                 var fulfillment = GetFulfillmentType(o);
                 var isPickup = string.Equals(fulfillment, "Pickup", StringComparison.OrdinalIgnoreCase);
                 var readyAt = GetReadyAt(o);
+                var pickedUpAt = o.PickedUpAt;
                 var overduePeriods = CalculateOverduePeriods(readyAt, o.CurrentStage, isPickup);
                 var penaltyAmount = overduePeriods * 100m;
                 var displayTotal = o.TotalAmount + penaltyAmount;
+
+                var isReadyForPickup = isPickup && o.CurrentStage == OrderStage.Ready;
+                var isPickedUp = isPickup && o.CurrentStage == OrderStage.Completed;
 
                 <article class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden hover:border-blue-300 transition">
 
@@ -86,9 +91,26 @@
                                     <h2 class="text-base sm:text-lg font-extrabold text-blue-950 tracking-tight">
                                         @o.TrackingCode
                                     </h2>
-                                    <span class="rounded-full bg-blue-100 text-blue-800 text-[11px] font-bold px-2.5 py-0.5">
-                                        @o.CurrentStage
-                                    </span>
+
+                                    @if (isReadyForPickup)
+                                    {
+                                        <span class="rounded-full bg-green-100 text-green-800 border border-green-300 text-[11px] font-extrabold px-2.5 py-0.5">
+                                            Ready for Pickup
+                                        </span>
+                                    }
+                                    else if (isPickedUp)
+                                    {
+                                        <span class="rounded-full bg-blue-900 text-white text-[11px] font-bold px-2.5 py-0.5">
+                                            Picked Up
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="rounded-full bg-blue-100 text-blue-800 text-[11px] font-bold px-2.5 py-0.5">
+                                            @o.CurrentStage
+                                        </span>
+                                    }
+
                                     @if (isPickup)
                                     {
                                         <span class="rounded-full bg-amber-100 text-blue-950 border border-amber-300 text-[11px] font-bold px-2.5 py-0.5">
@@ -118,15 +140,78 @@
                                 </span>
                             }
 
-                            <span class="@PaymentBadgeClass(o.PaymentStatus)">
-                                <span class="h-1.5 w-1.5 rounded-full @PaymentDotClass(o.PaymentStatus)"></span>
-                                @PaymentStatusLabel(o.PaymentStatus)
+                            <span class="@PaymentBadgeClass(o)">
+                                <span class="h-1.5 w-1.5 rounded-full @PaymentDotClass(o)"></span>
+                                @PaymentStatusLabel(o)
                             </span>
                         </div>
                     </div>
 
                     <!-- CARD BODY -->
                     <div class="p-5 space-y-4">
+
+                        <!-- READY FOR PICKUP NOTIFICATION -->
+                        @if (isReadyForPickup)
+                        {
+                            <div class="rounded-xl border border-green-300 bg-green-50 p-4 space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-green-700 text-lg">✓</span>
+                                    <h3 class="text-sm font-extrabold text-green-800">
+                                        Your Laundry Is Ready for Pickup!
+                                    </h3>
+                                </div>
+                                <p class="text-xs text-green-800 leading-relaxed">
+                                    Your laundry is ready. You can now collect your order at the WashTrack shop.
+                                    Please collect it within the 3-day free storage period.
+                                </p>
+
+                                @if (readyAt is { } ready)
+                                {
+                                    <div class="pt-2 border-t border-green-200 text-xs text-green-800 space-y-1">
+                                        <p>
+                                            <span class="font-bold">Ready since:</span>
+                                            @ready.ToLocalTime().ToString("MMMM d, yyyy - h:mm tt")
+                                        </p>
+                                        <p>
+                                            <span class="font-bold">Free pickup deadline:</span>
+                                            @ready.ToLocalTime().AddDays(3).ToString("MMMM d, yyyy - h:mm tt")
+                                        </p>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        <!-- PICKUP COMPLETION DETAILS -->
+                        @if (isPickedUp)
+                        {
+                            <div class="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-blue-800 text-lg">✓</span>
+                                    <h3 class="text-sm font-extrabold text-blue-950">
+                                        Your Laundry Has Been Picked Up!
+                                    </h3>
+                                </div>
+                                <p class="text-xs text-blue-800">
+                                    Your shop pickup order has been successfully completed.
+                                </p>
+
+                                @if (!string.IsNullOrWhiteSpace(o.PickedUpBy))
+                                {
+                                    <p class="text-xs text-blue-900">
+                                        <span class="font-bold">Collected by:</span>
+                                        @o.PickedUpBy
+                                    </p>
+                                }
+
+                                @if (pickedUpAt is { } pickupTime)
+                                {
+                                    <p class="text-xs text-blue-900">
+                                        <span class="font-bold">Pickup date:</span>
+                                        @pickupTime.ToLocalTime().ToString("MMMM d, yyyy - h:mm tt")
+                                    </p>
+                                }
+                            </div>
+                        }
 
                         <!-- STAGE PROGRESS TRACKER -->
                         <div class="rounded-xl bg-blue-50/50 border border-blue-100 px-4 py-3 overflow-x-auto">
@@ -191,16 +276,14 @@
 
     private static string GetFulfillmentType(LaundryOrder order)
     {
-        var prop = order.GetType().GetProperty("FulfillmentType");
-        return prop?.GetValue(order)?.ToString() ?? "Delivery";
+        return string.IsNullOrWhiteSpace(order.FulfillmentType)
+            ? "Delivery"
+            : order.FulfillmentType;
     }
 
     private static DateTimeOffset? GetReadyAt(LaundryOrder order)
     {
-        var prop = order.GetType().GetProperty("ReadyAt");
-        if (prop?.GetValue(order) is DateTimeOffset dto) return dto;
-        if (prop?.GetValue(order) is DateTime dt) return new DateTimeOffset(dt.ToUniversalTime(), TimeSpan.Zero);
-        return null;
+        return order.ReadyAt;
     }
 
     private static int CalculateOverduePeriods(DateTimeOffset? readyAt, OrderStage stage, bool isPickup)
@@ -210,35 +293,40 @@
 
         var graceDeadline = readyAt.Value.AddDays(3);
         var overdue = DateTimeOffset.UtcNow - graceDeadline;
+
         if (overdue <= TimeSpan.Zero)
             return 0;
 
         return (int)Math.Ceiling(overdue.TotalHours / 24.0);
     }
 
-    private static string PaymentStatusLabel(object? status)
-    {
-        var text = status?.ToString() ?? "";
-        if (text.Contains("Uncollected", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Pending", StringComparison.OrdinalIgnoreCase))
-            return "Pending";
-
+    private static string PaymentStatusLabel(LaundryOrder order)
+{
+    if (order.CurrentStage == OrderStage.Completed)
         return "Completed";
-    }
 
-    private string PaymentBadgeClass(object? status)
+    var text = order.PaymentStatus.ToString();
+
+    if (text.Contains("Uncollected", StringComparison.OrdinalIgnoreCase) ||
+        text.Contains("Pending", StringComparison.OrdinalIgnoreCase))
+        return "Pending";
+
+    return "Completed";
+}
+
+    private string PaymentBadgeClass(LaundryOrder order)
     {
-        var label = PaymentStatusLabel(status);
+        var label = PaymentStatusLabel(order);
+
         return label == "Pending"
             ? "inline-flex items-center gap-1.5 text-xs font-bold rounded-full bg-amber-100 text-blue-950 border border-amber-300 px-3 py-1"
             : "inline-flex items-center gap-1.5 text-xs font-bold rounded-full bg-blue-900 text-white border border-blue-800 px-3 py-1";
     }
 
-    private string PaymentDotClass(object? status)
+    private string PaymentDotClass(LaundryOrder order)
     {
-        var label = PaymentStatusLabel(status);
-        return label == "Pending"
-            ? "bg-amber-500"
-            : "bg-amber-400";
+        var label = PaymentStatusLabel(order);
+
+        return label == "Pending" ? "bg-amber-500" : "bg-amber-400";
     }
 }

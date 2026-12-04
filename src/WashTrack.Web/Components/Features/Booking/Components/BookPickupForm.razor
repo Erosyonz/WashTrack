@@ -1,3 +1,4 @@
+
 @namespace WashTrack.Web.Components.Features.Booking.Components
 
 @using WashTrack.Application
@@ -5,6 +6,7 @@
 @inject ICatalogService Catalog
 @inject IOrderService Orders
 @inject IWorkloadEstimatorService Estimator
+@inject IAuthService Auth
 @inject NavigationManager Nav
 
 <div class="space-y-6">
@@ -38,9 +40,19 @@
 
         <div class="p-5 space-y-4">
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wide text-blue-900 mb-1.5">
-                    Complete Pickup Address
-                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <label class="block text-xs font-semibold uppercase tracking-wide text-blue-900">
+                        Complete Pickup Address
+                    </label>
+                    @if (!string.IsNullOrWhiteSpace(Auth.CurrentProfile?.DefaultAddress))
+                    {
+                        <button type="button"
+                                @onclick="UseDefaultAddress"
+                                class="text-xs font-semibold text-blue-700 hover:text-blue-900 underline underline-offset-2 cursor-pointer">
+                            Use saved profile address
+                        </button>
+                    }
+                </div>
                 <textarea @bind="address"
                           rows="3"
                           placeholder="Enter your complete pickup address"
@@ -85,7 +97,7 @@
                                 Pick Up at Shop
                             </span>
                             <span class="bg-amber-200/80 text-blue-950 text-[11px] font-bold px-2 py-0.5 rounded-full">
-                                Free (3 Days)
+                                No Delivery Fee (3 Days)
                             </span>
                         </div>
                         <span class="mt-1 block text-xs text-slate-600">
@@ -121,14 +133,14 @@
         <div class="p-5">
             @if (services == null)
             {
-                <div class="py-6 text-center text-sm text-slate-500">Loading services...</div>
+                <div class="py-6 text-center text-sm text-slate-500">
+                    Loading services...
+                </div>
             }
-            else if (washFoldService == null || detergentService == null)
+            else if (washFoldService == null)
             {
                 <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                    Required services could not be found in your catalog.
-                    Please check that Wash &amp; Fold and Detergent + Fabric Conditioner
-                    are active in Supabase.
+                    Wash &amp; Fold is currently unavailable. Please contact WashTrack support or try again shortly.
                 </div>
             }
             else
@@ -162,35 +174,21 @@
                         </div>
                     </div>
 
-                    <!-- MANDATORY DETERGENT -->
+                    <!-- FIXED DETERGENT AND CONDITIONER FEE -->
                     <div class="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
                         <div class="flex flex-wrap items-center justify-between gap-4">
                             <div>
-                                <div class="flex items-center gap-2">
-                                    <h4 class="font-bold text-blue-950 text-sm sm:text-base">
-                                        Detergent + Fabric Conditioner
-                                    </h4>
-                                    <span class="bg-amber-200/80 text-blue-950 text-[11px] font-bold px-2 py-0.5 rounded-full">
-                                        Mandatory
-                                    </span>
-                                </div>
-                                <p class="mt-0.5 text-xs sm:text-sm text-slate-600">
-                                    ₱@detergentService.PricePerUnit.ToString("N2")
-                                    / load
-                                </p>
-                                <p class="mt-1 text-xs font-medium text-blue-800">
-                                    Automatically included: 1 load per kg of Wash &amp; Fold.
+                                <h4 class="font-bold text-blue-950 text-sm sm:text-base">
+                                    Detergent + Fabric Conditioner
+                                </h4>
+                                <p class="mt-1 text-xs text-slate-600">
+                                    Fixed fee per order.
                                 </p>
                             </div>
 
-                            <div class="text-right">
-                                <p class="font-bold text-blue-950 text-sm sm:text-base">
-                                    @Qty(washFoldService.Id).ToString("0.##") loads
-                                </p>
-                                <p class="text-xs sm:text-sm font-semibold text-blue-800">
-                                    ₱@DetergentTotal.ToString("N2")
-                                </p>
-                            </div>
+                            <span class="font-bold text-blue-950 text-sm sm:text-base">
+                                ₱25.00
+                            </span>
                         </div>
                     </div>
 
@@ -199,7 +197,7 @@
         </div>
     </section>
 
-    <!-- WORKLOAD & LONGEST PROCESSING / PICKUP ESTIMATE (BELOW LAUNDRY SERVICES) -->
+    <!-- WORKLOAD & COMPLETION ESTIMATE -->
     @if (estimate != null)
     {
         <section class="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm">
@@ -316,7 +314,7 @@
                         Detergent + Fabric Conditioner
                     </span>
                     <span class="font-semibold text-blue-950">
-                        ₱@DetergentTotal.ToString("N2")
+                        ₱@DetergentFee.ToString("N2")
                     </span>
                 </div>
 
@@ -346,7 +344,7 @@
 
             @if (!string.IsNullOrWhiteSpace(message))
             {
-                <div class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div class="mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700">
                     @message
                 </div>
             }
@@ -364,6 +362,7 @@
 
 @code {
     private const decimal DeliveryFeeAmount = 75m;
+    private const decimal DetergentFee = 25m;
 
     private List<LaundryServiceItem>? services;
     private ReadyTimeEstimateDto? estimate;
@@ -374,15 +373,21 @@
     private string fulfillmentType = "Delivery";
     private string message = "";
 
-    private double? lat;
-    private double? lng;
-
     private bool busy;
     private int extraMinutesAdded;
     private PaymentMethod method = PaymentMethod.COD;
-    private List<TimeSlot>? slots;
 
     private const PaymentMethod QrPhMethod = PaymentMethod.GCash;
+
+    private Dictionary<int, decimal> qty = new();
+
+    private void UseDefaultAddress()
+    {
+        if (!string.IsNullOrWhiteSpace(Auth.CurrentProfile?.DefaultAddress))
+        {
+            address = Auth.CurrentProfile.DefaultAddress;
+        }
+    }
 
     private string PaymentLabel(PaymentMethod selected) =>
         selected == PaymentMethod.COD
@@ -401,13 +406,6 @@
                 "Wash & Fold",
                 StringComparison.OrdinalIgnoreCase));
 
-    private LaundryServiceItem? detergentService =>
-        services?.FirstOrDefault(s =>
-            string.Equals(
-                s.Name?.Trim(),
-                "Detergent + Fabric Conditioner",
-                StringComparison.OrdinalIgnoreCase));
-
     private decimal WashFoldQuantity =>
         washFoldService == null ? 0 : Qty(washFoldService.Id);
 
@@ -416,17 +414,13 @@
             ? 0
             : WashFoldQuantity * washFoldService.PricePerUnit;
 
-    private decimal DetergentTotal =>
-        detergentService == null
-            ? 0
-            : WashFoldQuantity * detergentService.PricePerUnit;
-
     private decimal DeliveryFee =>
-        fulfillmentType == "Delivery" ? DeliveryFeeAmount : 0m;
+        string.Equals(fulfillmentType, "Pickup", StringComparison.OrdinalIgnoreCase)
+            ? 0m
+            : DeliveryFeeAmount;
 
-    private decimal total => WashFoldTotal + DetergentTotal + DeliveryFee;
-
-    private Dictionary<int, decimal> qty = new();
+    private decimal total =>
+        WashFoldTotal + DetergentFee + DeliveryFee;
 
     private decimal Qty(int id) =>
         qty.GetValueOrDefault(id);
@@ -448,7 +442,8 @@
         var queueDelayMinutes = queueWaves * (baseTurnaround * 0.5m);
         var heavinessMultiplier = 1m + (queueWaves * 0.25m);
 
-        return (int)Math.Ceiling((weightMinutes * heavinessMultiplier) + queueDelayMinutes);
+        return (int)Math.Ceiling(
+            (weightMinutes * heavinessMultiplier) + queueDelayMinutes);
     }
 
     private async Task RefreshEstimateAsync()
@@ -475,7 +470,7 @@
     {
         var lines = new List<OrderLineSelection>();
 
-        if (washFoldService == null || detergentService == null)
+        if (washFoldService == null)
             return lines;
 
         var quantity = WashFoldQuantity;
@@ -485,10 +480,6 @@
 
         lines.Add(new OrderLineSelection(
             washFoldService.Id,
-            quantity));
-
-        lines.Add(new OrderLineSelection(
-            detergentService.Id,
             quantity));
 
         return lines;
@@ -508,16 +499,21 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (string.IsNullOrWhiteSpace(address) &&
+            !string.IsNullOrWhiteSpace(Auth.CurrentProfile?.DefaultAddress))
+        {
+            address = Auth.CurrentProfile.DefaultAddress;
+        }
+
         try
         {
             services = await Catalog.ActiveServicesAsync();
-            slots = await Catalog.OpenSlotsAsync();
             workload = await Estimator.GetWorkloadAsync();
             await RefreshEstimateAsync();
         }
         catch (Exception ex)
         {
-            message = "Unable to load booking information: " + ex.Message;
+            message = FormatFriendlyError(ex.Message);
         }
     }
 
@@ -528,17 +524,9 @@
 
         message = "";
 
-        if (services == null ||
-            washFoldService == null ||
-            detergentService == null)
+        if (services == null || washFoldService == null)
         {
-            message = "Wash & Fold or Detergent + Fabric Conditioner is missing from your active service catalog.";
-            return;
-        }
-
-        if (detergentService.PricePerUnit != 25m)
-        {
-            message = "The detergent service price must be ₱25.00 per load in your Supabase catalog.";
+            message = "Wash & Fold is currently unavailable. Please refresh the page and try again.";
             return;
         }
 
@@ -562,9 +550,9 @@
 
         var selectedLines = Lines();
 
-        if (selectedLines.Count != 2)
+        if (selectedLines.Count != 1)
         {
-            message = "Unable to calculate your laundry services.";
+            message = "We couldn't calculate your selected laundry service. Please check your quantity and try again.";
             return;
         }
 
@@ -572,18 +560,21 @@
 
         try
         {
-            int? resolvedSlotId = slots?.FirstOrDefault()?.Id;
+            var normalizedFulfillment = string.Equals(
+                fulfillmentType,
+                "Pickup",
+                StringComparison.OrdinalIgnoreCase)
+                    ? "Pickup"
+                    : "Delivery";
 
             var request = new CreateOrderRequest(
-                resolvedSlotId ?? 0,
                 address.Trim(),
-                lat,
-                lng,
                 landmark.Trim(),
                 selectedLines,
                 method,
                 null,
-                null
+                null,
+                normalizedFulfillment
             );
 
             OrderCreationResult result =
@@ -591,7 +582,7 @@
 
             if (!result.Success)
             {
-                message = result.Error ?? "Unable to create your order.";
+                message = FormatFriendlyError(result.Error);
                 return;
             }
 
@@ -599,11 +590,50 @@
         }
         catch (Exception ex)
         {
-            message = "Unable to place your order: " + ex.Message;
+            message = FormatFriendlyError(ex.Message);
         }
         finally
         {
             busy = false;
         }
+    }
+
+    private static string FormatFriendlyError(string? rawError)
+    {
+        var text = (rawError ?? "").ToLowerInvariant();
+
+        if (text.Contains("sign in") ||
+            text.Contains("not authenticated") ||
+            text.Contains("jwt") ||
+            text.Contains("unauthorized"))
+        {
+            return "Your session has expired. Please sign in again before placing an order.";
+        }
+
+        if (text.Contains("time_slots") ||
+            text.Contains("time_slot_id") ||
+            text.Contains("23503"))
+        {
+            return "No booking schedule slot is currently available. Please try again in a moment or contact the shop.";
+        }
+
+        if (text.Contains("service") &&
+            (text.Contains("not found") ||
+             text.Contains("inactive") ||
+             text.Contains("invalid")))
+        {
+            return "Your selected laundry service is no longer available. Please refresh the page and try again.";
+        }
+
+        if (text.Contains("network") ||
+            text.Contains("connection") ||
+            text.Contains("timeout") ||
+            text.Contains("failed to fetch") ||
+            text.Contains("http"))
+        {
+            return "We couldn't connect to the server. Please check your internet connection and try again.";
+        }
+
+        return "We couldn't place your order right now. Please review your details and try again.";
     }
 }

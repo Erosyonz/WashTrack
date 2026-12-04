@@ -1,4 +1,3 @@
-
 @namespace WashTrack.Web.Components
 @page "/register"
 
@@ -188,7 +187,7 @@
                         </div>
 
                     </div>
-                    
+
                     <!-- Submit -->
                     <button class="mt-6 flex w-full items-center justify-center rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-900/10 transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-60"
                             disabled="@busy"
@@ -242,15 +241,21 @@
             return;
         }
 
+        if (!email.Contains('@') || !email.Contains('.'))
+        {
+            message = "Please enter a valid email address.";
+            return;
+        }
+
         if (password.Length < 6)
         {
-            message = "Password must contain at least 6 characters.";
+            message = "Password must be at least 6 characters long.";
             return;
         }
 
         if (password != confirm)
         {
-            message = "Your passwords do not match.";
+            message = "Your passwords do not match. Please re-enter them.";
             return;
         }
 
@@ -275,7 +280,7 @@
 
             if (error != null)
             {
-                message = error;
+                message = FormatFriendlyError(error);
                 return;
             }
 
@@ -283,11 +288,53 @@
         }
         catch (Exception ex)
         {
-            message = "Registration failed: " + ex.Message;
+            message = FormatFriendlyError(ex.Message);
         }
         finally
         {
             busy = false;
         }
+    }
+
+    private static string FormatFriendlyError(string? rawError)
+    {
+        var text = (rawError ?? "").ToLowerInvariant();
+
+        if (text.Contains("already registered") ||
+            text.Contains("already exists") ||
+            text.Contains("duplicate key") ||
+            text.Contains("user already"))
+        {
+            return "An account with this email address already exists. Try signing in instead.";
+        }
+
+        if (text.Contains("invalid email") ||
+            (text.Contains("email address") && text.Contains("invalid")))
+        {
+            return "Please enter a valid email address.";
+        }
+
+        if (text.Contains("password") && (text.Contains("weak") || text.Contains("short") || text.Contains("characters")))
+        {
+            return "Please choose a stronger password with at least 6 characters.";
+        }
+
+        if (text.Contains("rate limit") ||
+            text.Contains("too many requests") ||
+            text.Contains("429"))
+        {
+            return "Too many registration attempts. Please wait a moment and try again.";
+        }
+
+        if (text.Contains("network") ||
+            text.Contains("connection") ||
+            text.Contains("timeout") ||
+            text.Contains("failed to fetch") ||
+            text.Contains("http"))
+        {
+            return "We couldn't connect to the server. Please check your internet connection and try again.";
+        }
+
+        return "We couldn't create your account right now. Please check your details and try again.";
     }
 }
