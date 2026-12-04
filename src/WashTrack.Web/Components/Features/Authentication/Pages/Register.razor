@@ -1,0 +1,340 @@
+@namespace WashTrack.Web.Components
+@page "/register"
+
+@inject IAuthService Auth
+@inject NavigationManager Nav
+
+<div class="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl items-center justify-center">
+
+        <div class="grid w-full overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl lg:grid-cols-2">
+
+            <!-- Branding panel -->
+            <div class="relative hidden min-h-[760px] flex-col justify-between overflow-hidden bg-gradient-to-br from-blue-700 via-blue-800 to-slate-900 p-10 text-white lg:flex xl:p-14">
+
+                <div class="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-yellow-400/15"></div>
+                <div class="absolute -bottom-24 -left-20 h-80 w-80 rounded-full bg-blue-400/15"></div>
+
+                <div class="relative z-10">
+                    <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-400 text-2xl font-black text-blue-900 shadow-lg">
+                        W
+                    </div>
+
+                    <h1 class="mt-6 text-3xl font-extrabold tracking-tight xl:text-4xl">
+                        WashTrack<span class="text-yellow-400">.</span>
+                    </h1>
+
+                    <p class="mt-3 max-w-sm text-base leading-relaxed text-blue-100">
+                        Create your account and experience a simpler way to manage your laundry.
+                    </p>
+                </div>
+
+                <div class="relative z-10 max-w-md">
+                    <div class="mb-5 h-1.5 w-16 rounded-full bg-yellow-400"></div>
+
+                    <p class="text-2xl font-bold leading-snug xl:text-3xl">
+                        Your laundry, your schedule, your convenience.
+                    </p>
+
+                    <p class="mt-4 text-sm leading-relaxed text-blue-200">
+                        Track your laundry orders and stay updated throughout the process.
+                    </p>
+
+                    <div class="mt-8 space-y-4 text-sm text-blue-100">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-yellow-400 font-bold text-blue-900">1</span>
+                            Create your account
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-yellow-400 font-bold text-blue-900">2</span>
+                            Schedule your laundry
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-yellow-400 font-bold text-blue-900">3</span>
+                            Track your order
+                        </div>
+                    </div>
+                </div>
+
+                <p class="relative z-10 text-xs text-blue-200">
+                    © @DateTime.Now.Year WashTrack. All rights reserved.
+                </p>
+            </div>
+
+            <!-- Registration form -->
+            <div class="flex items-center justify-center p-6 sm:p-10 lg:p-10 xl:p-12">
+                <div class="w-full max-w-xl">
+
+                    <!-- Mobile branding -->
+                    <div class="mb-7 flex items-center gap-3 lg:hidden">
+                        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-700 text-xl font-black text-yellow-400">
+                            W
+                        </div>
+                        <div>
+                            <h1 class="text-2xl font-extrabold tracking-tight text-blue-800">
+                                WashTrack<span class="text-yellow-500">.</span>
+                            </h1>
+                            <p class="text-xs text-slate-500">Laundry management made easier</p>
+                        </div>
+                    </div>
+
+                    <div class="mb-7">
+                        <span class="inline-flex items-center rounded-full bg-yellow-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-800">
+                            Get started
+                        </span>
+
+                        <h2 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-900">
+                            Create your account
+                        </h2>
+
+                        <p class="mt-2 text-sm leading-relaxed text-slate-500">
+                            Enter your information below to get started with WashTrack.
+                        </p>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(message))
+                    {
+                        <div class="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                            @message
+                        </div>
+                    }
+
+                    <div class="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+
+                        <!-- Full name -->
+                        <div class="sm:col-span-2">
+                            <label for="register-name" class="mb-2 block text-sm font-semibold text-slate-700">
+                                Full name <span class="text-red-500">*</span>
+                            </label>
+
+                            <input id="register-name"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                   placeholder="Enter your full name"
+                                   autocomplete="name"
+                                   @bind="fullName" />
+                        </div>
+
+                        <!-- Email -->
+                        <div class="sm:col-span-2">
+                            <label for="register-email" class="mb-2 block text-sm font-semibold text-slate-700">
+                                Email address <span class="text-red-500">*</span>
+                            </label>
+
+                            <input id="register-email"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                   type="email"
+                                   placeholder="example@email.com"
+                                   autocomplete="email"
+                                   @bind="email" />
+                        </div>
+
+                        <!-- Phone -->
+                        <div class="sm:col-span-2">
+                            <label for="register-phone" class="mb-2 block text-sm font-semibold text-slate-700">
+                                Phone number
+                                <span class="ml-1 text-xs font-normal text-slate-400">(Optional)</span>
+                            </label>
+
+                            <input id="register-phone"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                   type="tel"
+                                   placeholder="e.g. 09XXXXXXXXX"
+                                   autocomplete="tel"
+                                   @bind="phoneNumber" />
+                        </div>
+
+                        <!-- Address -->
+                        <div class="sm:col-span-2">
+                            <label for="register-address" class="mb-2 block text-sm font-semibold text-slate-700">
+                                Default address
+                                <span class="ml-1 text-xs font-normal text-slate-400">(Optional)</span>
+                            </label>
+
+                            <textarea id="register-address"
+                                      class="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                      rows="2"
+                                      placeholder="Enter your pickup or home address"
+                                      autocomplete="street-address"
+                                      @bind="defaultAddress"></textarea>
+                        </div>
+
+                        <!-- Password -->
+                        <div>
+                            <label for="register-password" class="mb-2 block text-sm font-semibold text-slate-700">
+                                Password <span class="text-red-500">*</span>
+                            </label>
+
+                            <input id="register-password"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                   type="password"
+                                   placeholder="At least 6 characters"
+                                   autocomplete="new-password"
+                                   @bind="password" />
+                        </div>
+
+                        <!-- Confirm password -->
+                        <div>
+                            <label for="register-confirm" class="mb-2 block text-sm font-semibold text-slate-700">
+                                Confirm password <span class="text-red-500">*</span>
+                            </label>
+
+                            <input id="register-confirm"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                                   type="password"
+                                   placeholder="Re-enter password"
+                                   autocomplete="new-password"
+                                   @bind="confirm" />
+                        </div>
+
+                    </div>
+
+                    <!-- Submit -->
+                    <button class="mt-6 flex w-full items-center justify-center rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-900/10 transition hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-60"
+                            disabled="@busy"
+                            @onclick="DoRegister">
+                        @(busy ? "Creating account..." : "Create my account")
+                    </button>
+
+                    <p class="mt-6 text-center text-sm text-slate-600">
+                        Already have an account?
+                        <a class="font-bold text-blue-700 underline decoration-yellow-400 decoration-2 underline-offset-4 transition hover:text-blue-900"
+                           href="/">
+                            Sign in
+                        </a>
+                    </p>
+
+                    <div class="mt-8 border-t border-slate-100 pt-5 text-center">
+                        <p class="text-xs text-slate-400">
+                            WashTrack · Laundry management made easier
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@code {
+    private string fullName = "";
+    private string email = "";
+    private string phoneNumber = "";
+    private string defaultAddress = "";
+    private string password = "";
+    private string confirm = "";
+    private string message = "";
+
+    private bool busy;
+
+    private async Task DoRegister()
+    {
+        message = "";
+
+        if (busy)
+            return;
+
+        if (string.IsNullOrWhiteSpace(fullName) ||
+            string.IsNullOrWhiteSpace(email))
+        {
+            message = "Please enter your full name and email address.";
+            return;
+        }
+
+        if (!email.Contains('@') || !email.Contains('.'))
+        {
+            message = "Please enter a valid email address.";
+            return;
+        }
+
+        if (password.Length < 6)
+        {
+            message = "Password must be at least 6 characters long.";
+            return;
+        }
+
+        if (password != confirm)
+        {
+            message = "Your passwords do not match. Please re-enter them.";
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(phoneNumber) &&
+            phoneNumber.Trim().Length < 7)
+        {
+            message = "Please enter a valid phone number.";
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            var error = await Auth.SignUpAsync(
+                fullName.Trim(),
+                email.Trim(),
+                password,
+                string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim(),
+                string.IsNullOrWhiteSpace(defaultAddress) ? null : defaultAddress.Trim()
+            );
+
+            if (error != null)
+            {
+                message = FormatFriendlyError(error);
+                return;
+            }
+
+            Nav.NavigateTo("/?registered=true");
+        }
+        catch (Exception ex)
+        {
+            message = FormatFriendlyError(ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string FormatFriendlyError(string? rawError)
+    {
+        var text = (rawError ?? "").ToLowerInvariant();
+
+        if (text.Contains("already registered") ||
+            text.Contains("already exists") ||
+            text.Contains("duplicate key") ||
+            text.Contains("user already"))
+        {
+            return "An account with this email address already exists. Try signing in instead.";
+        }
+
+        if (text.Contains("invalid email") ||
+            (text.Contains("email address") && text.Contains("invalid")))
+        {
+            return "Please enter a valid email address.";
+        }
+
+        if (text.Contains("password") && (text.Contains("weak") || text.Contains("short") || text.Contains("characters")))
+        {
+            return "Please choose a stronger password with at least 6 characters.";
+        }
+
+        if (text.Contains("rate limit") ||
+            text.Contains("too many requests") ||
+            text.Contains("429"))
+        {
+            return "Too many registration attempts. Please wait a moment and try again.";
+        }
+
+        if (text.Contains("network") ||
+            text.Contains("connection") ||
+            text.Contains("timeout") ||
+            text.Contains("failed to fetch") ||
+            text.Contains("http"))
+        {
+            return "We couldn't connect to the server. Please check your internet connection and try again.";
+        }
+
+        return "We couldn't create your account right now. Please check your details and try again.";
+    }
+}

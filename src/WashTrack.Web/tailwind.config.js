@@ -1,1 +1,11 @@
-module.exports = { content: ['./Components/**/*.razor', './Components/**/*.html', './wwwroot/index.html'], theme: { extend: {} }, plugins: [] };
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+    content: [
+        "./**/*.{razor,html,cshtml}",
+        "./**/*.js"
+    ],
+    theme: {
+        extend: {},
+    },
+    plugins: [],
+};

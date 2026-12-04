@@ -1,0 +1,697 @@
+
+@namespace WashTrack.Web.Components
+@inject IOrderService Orders
+
+<section class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
+
+    <!-- HEADER -->
+    <div class="px-5 py-4 bg-gradient-to-r from-blue-50 via-blue-50/50 to-white border-b border-blue-100 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1">
+            <div class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+                <h3 class="text-base font-extrabold text-blue-950 tracking-tight">
+                    Shop Pickup Queue
+                </h3>
+            </div>
+            <p class="text-xs text-slate-600">
+                Monitor shop pickup orders, Ready status, and pickup penalties.
+            </p>
+            <p class="text-xs text-slate-500">
+                3-day free pickup window · ₱100 penalty per additional 24 hours.
+            </p>
+        </div>
+
+        <span class="rounded-full bg-blue-900 text-amber-300 text-xs font-bold px-3 py-1.5">
+            @filteredPickupOrders.Count
+            @(filteredPickupOrders.Count == 1 ? "Order" : "Orders")
+        </span>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-5 border-b border-blue-100 bg-blue-50/30">
+
+        <div class="rounded-xl border border-blue-100 bg-white p-3">
+            <p class="text-xs font-semibold text-slate-500">Total Pickup Orders</p>
+            <p class="text-xl font-extrabold text-blue-950 mt-1">
+                @pickupOrders.Count
+            </p>
+        </div>
+
+        <div class="rounded-xl border border-blue-100 bg-white p-3">
+            <p class="text-xs font-semibold text-slate-500">Ready for Pickup</p>
+            <p class="text-xl font-extrabold text-blue-800 mt-1">
+                @pickupOrders.Count(x => x.IsReady && !x.IsCompleted)
+            </p>
+        </div>
+
+        <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+            <p class="text-xs font-semibold text-amber-800">Pending Penalties</p>
+            <p class="text-xl font-extrabold text-amber-900 mt-1">
+                ₱@pickupOrders.Sum(x => x.PenaltyAmount).ToString("N2")
+            </p>
+        </div>
+
+    </div>
+
+    <!-- FILTERS AND SORTING -->
+    <div class="px-5 py-3 bg-blue-50/40 border-b border-blue-100 flex flex-wrap items-center justify-between gap-3">
+
+        <nav aria-label="Pickup penalty filter" class="flex flex-wrap items-center gap-1.5">
+
+            <button type="button"
+                    class="@FilterNavClass(PenaltyFilter.All)"
+                    @onclick="() => filter = PenaltyFilter.All">
+                All Pickup (@pickupOrders.Count)
+            </button>
+
+            <button type="button"
+                    class="@FilterNavClass(PenaltyFilter.WithPenalty)"
+                    @onclick="() => filter = PenaltyFilter.WithPenalty">
+                With Penalty (@penaltyCount)
+            </button>
+
+            <button type="button"
+                    class="@FilterNavClass(PenaltyFilter.NoPenalty)"
+                    @onclick="() => filter = PenaltyFilter.NoPenalty">
+                No Penalty (@noPenaltyCount)
+            </button>
+
+        </nav>
+
+        <div class="flex items-center gap-2 text-xs">
+            <span class="font-semibold text-blue-900">Sort:</span>
+
+            <button type="button"
+                    class="@SortButtonClass(SortMode.Earliest)"
+                    @onclick="() => sortMode = SortMode.Earliest">
+                Earliest
+            </button>
+
+            <button type="button"
+                    class="@SortButtonClass(SortMode.Longest)"
+                    @onclick="() => sortMode = SortMode.Longest">
+                Longest
+            </button>
+        </div>
+
+    </div>
+
+    <!-- BODY -->
+    <div class="p-5">
+
+        @if (orders == null)
+        {
+            <div class="py-10 text-center">
+                <i class="bi bi-arrow-repeat text-2xl text-blue-700"></i>
+                <p class="text-sm text-slate-500 mt-2">
+                    Loading pickup orders...
+                </p>
+            </div>
+        }
+        else if (filteredPickupOrders.Count == 0)
+        {
+            <div class="py-10 text-center bg-blue-50/50 rounded-xl border border-dashed border-blue-200">
+                <i class="bi bi-inbox text-3xl text-blue-300"></i>
+                <p class="text-sm font-semibold text-blue-950 mt-2">
+                    No pickup orders found
+                </p>
+                <p class="text-xs text-slate-500 mt-1">
+                    No shop pickup orders match your selected filter.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="space-y-3">
+
+                @foreach (var item in filteredPickupOrders)
+                {
+                    var o = item.Order;
+                    var hasPenalty = item.PenaltyAmount > 0;
+
+                    <article class="rounded-xl border @(hasPenalty ? "border-amber-300 bg-amber-50/30" : "border-blue-100 bg-white") p-4 space-y-3 hover:shadow-sm transition">
+
+                        <!-- ORDER DETAILS -->
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+
+                            <div class="space-y-2 min-w-0">
+
+                                <div class="flex flex-wrap items-center gap-2">
+
+                                    <span class="text-sm font-extrabold text-blue-950">
+                                        @o.TrackingCode
+                                    </span>
+
+                                    <span class="text-slate-300">·</span>
+
+                                    <span class="text-sm font-bold text-blue-800">
+                                        ₱@((o.TotalAmount + item.PenaltyAmount).ToString("N2"))
+                                    </span>
+
+                                    <span class="rounded-full bg-blue-100 text-blue-900 text-[11px] font-bold px-2.5 py-1">
+                                        @o.CurrentStage
+                                    </span>
+
+                                    @if (item.IsCompleted)
+                                    {
+                                        <span class="rounded-full bg-green-100 text-green-800 text-[11px] font-bold px-2.5 py-1">
+                                            <i class="bi bi-check-circle-fill mr-1"></i>
+                                            Completed
+                                        </span>
+                                    }
+                                    else if (hasPenalty)
+                                    {
+                                        <span class="rounded-full bg-amber-400 text-blue-950 text-[11px] font-extrabold px-2.5 py-1">
+                                            +₱@item.PenaltyAmount.ToString("N0") Penalty
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold px-2.5 py-1">
+                                            No Penalty
+                                        </span>
+                                    }
+
+                                </div>
+
+                                <div class="text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+
+                                    <span>
+                                        <strong class="text-blue-900">Address:</strong>
+                                        @o.PickupAddress
+                                    </span>
+
+                                    @if (item.ReferenceTime is { } dt)
+                                    {
+                                        <span>
+                                            <strong class="text-blue-900">
+                                                @(item.IsReady ? "Ready:" : "Created:")
+                                            </strong>
+                                            @dt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
+                                        </span>
+                                    }
+
+                                </div>
+
+                                <!-- PICKUP CONFIRMATION DETAILS -->
+                                @if (item.IsCompleted)
+                                {
+                                    <div class="rounded-lg bg-green-50 border border-green-200 px-3 py-2 space-y-1">
+
+                                        <p class="text-xs font-semibold text-green-800">
+                                            <i class="bi bi-person-check-fill mr-1"></i>
+                                            Picked up by:
+                                            <span class="font-extrabold">
+                                                @(o.PickedUpBy ?? "Not recorded")
+                                            </span>
+                                        </p>
+
+                                        @if (o.PickedUpAt is { } pickedUpAt)
+                                        {
+                                            <p class="text-xs text-green-700">
+                                                <i class="bi bi-calendar-check mr-1"></i>
+                                                Pickup Date:
+                                                @pickedUpAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
+                                            </p>
+                                        }
+
+                                    </div>
+                                }
+
+                            </div>
+
+                            <!-- PICKUP STATUS -->
+                            <div class="sm:text-right shrink-0 space-y-2">
+
+                                @if (item.IsCompleted)
+                                {
+                                    <div class="text-xs font-bold text-green-700">
+                                        <i class="bi bi-check-circle-fill mr-1"></i>
+                                        Order Completed
+                                    </div>
+
+                                    <p class="text-[11px] text-slate-500">
+                                        No additional penalty
+                                    </p>
+                                }
+                                else if (item.IsReady)
+                                {
+                                    <div class="text-xs font-bold @(hasPenalty ? "text-amber-900" : "text-blue-800")">
+                                        @FormatElapsed(item.ReferenceTime)
+                                    </div>
+
+                                    <div class="text-[11px] text-slate-500">
+                                        @if (hasPenalty)
+                                        {
+                                            <span>
+                                                Base ₱@o.TotalAmount.ToString("N2")
+                                                + ₱@item.PenaltyAmount.ToString("N2")
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span>Within 3-day pickup window</span>
+                                        }
+                                    </div>
+
+                                    <button type="button"
+                                            @onclick="() => OpenPickupModal(o)"
+                                            class="mt-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-amber-300 text-xs font-bold px-3 py-2 transition cursor-pointer">
+                                        <i class="bi bi-check-circle mr-1"></i>
+                                        Confirm Pickup
+                                    </button>
+                                }
+                                else
+                                {
+                                    <div class="text-xs font-semibold text-slate-500">
+                                        <i class="bi bi-clock mr-1"></i>
+                                        Not marked Ready yet
+                                    </div>
+
+                                    <p class="text-[11px] text-slate-400">
+                                        No pickup penalty
+                                    </p>
+                                }
+
+                            </div>
+
+                        </div>
+
+                        <!-- PENALTY INFORMATION -->
+                        @if (hasPenalty && !item.IsCompleted)
+                        {
+                            <div class="rounded-lg bg-amber-100/60 border border-amber-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-xs text-amber-950">
+                                    <i class="bi bi-exclamation-triangle-fill mr-1"></i>
+                                    Pickup overdue by @item.OverduePeriods
+                                    @(item.OverduePeriods == 1 ? "period" : "periods").
+                                </div>
+
+                                <span class="text-xs font-extrabold text-amber-950">
+                                    +₱@item.PenaltyAmount.ToString("N2")
+                                </span>
+                            </div>
+                        }
+
+                    </article>
+                }
+
+            </div>
+        }
+
+    </div>
+
+</section>
+
+<!-- CONFIRM PICKUP MODAL -->
+@if (showPickupModal && selectedOrder != null)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+         @onclick="ClosePickupModal">
+
+        <div class="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden"
+             @onclick:stopPropagation="true">
+
+            <!-- MODAL HEADER -->
+            <div class="bg-gradient-to-r from-blue-900 to-blue-800 px-5 py-4 flex items-center justify-between">
+
+                <div>
+                    <h3 class="text-lg font-extrabold text-white">
+                        Confirm Laundry Pickup
+                    </h3>
+
+                    <p class="text-xs text-blue-100 mt-1">
+                        Record the person who collected the order.
+                    </p>
+                </div>
+
+                <button type="button"
+                        @onclick="ClosePickupModal"
+                        disabled="@isSaving"
+                        class="text-white hover:text-amber-300 text-xl cursor-pointer">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+
+            </div>
+
+            <!-- MODAL BODY -->
+            <div class="p-5 space-y-4">
+
+                <div class="rounded-xl bg-blue-50 border border-blue-100 p-3">
+
+                    <p class="text-xs text-slate-500 font-semibold">
+                        Tracking Code
+                    </p>
+
+                    <p class="text-sm font-extrabold text-blue-950 mt-1">
+                        @selectedOrder.TrackingCode
+                    </p>
+
+                    <p class="text-xs text-slate-600 mt-2">
+                        Order Total:
+                        <span class="font-bold text-blue-900">
+                            ₱@selectedOrder.TotalAmount.ToString("N2")
+                        </span>
+                    </p>
+
+                </div>
+
+                <div class="space-y-2">
+
+                    <label for="pickupReceiver"
+                           class="block text-sm font-bold text-blue-950">
+                        Name of Person Who Picked Up
+                    </label>
+
+                    <input id="pickupReceiver"
+                           type="text"
+                           @bind="pickupReceiver"
+                           @bind:event="oninput"
+                           maxlength="150"
+                           placeholder="Enter full name"
+                           disabled="@isSaving"
+                           class="w-full rounded-xl border border-blue-200 px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100" />
+
+                    <p class="text-[11px] text-slate-500">
+                        Enter the name of the customer or authorized representative.
+                    </p>
+
+                </div>
+
+                <div class="rounded-xl bg-green-50 border border-green-200 p-3">
+
+                    <div class="flex items-center gap-2 text-green-800">
+                        <i class="bi bi-calendar-check"></i>
+                        <span class="text-xs font-bold">
+                            Pickup Date and Time
+                        </span>
+                    </div>
+
+                    <p class="text-sm font-extrabold text-green-900 mt-1">
+                        Automatically generated when you save.
+                    </p>
+
+                    <p class="text-[11px] text-green-700 mt-1">
+                        The system will record the current date and time.
+                    </p>
+
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(pickupError))
+                {
+                    <div class="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+                        <i class="bi bi-exclamation-circle-fill mr-1"></i>
+                        @pickupError
+                    </div>
+                }
+
+            </div>
+
+            <!-- MODAL FOOTER -->
+            <div class="px-5 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+
+                <button type="button"
+                        @onclick="ClosePickupModal"
+                        disabled="@isSaving"
+                        class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer disabled:opacity-50">
+                    Cancel
+                </button>
+
+                <button type="button"
+                        @onclick="ConfirmPickupAsync"
+                        disabled="@(isSaving || string.IsNullOrWhiteSpace(pickupReceiver))"
+                        class="rounded-xl bg-blue-900 hover:bg-blue-800 text-amber-300 px-5 py-2.5 text-xs font-extrabold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+
+                    @if (isSaving)
+                    {
+                        <i class="bi bi-arrow-repeat animate-spin mr-1"></i>
+                        <span>Saving...</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-check-circle-fill mr-1"></i>
+                        <span>Save Pickup</span>
+                    }
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+}
+
+@code {
+    private enum PenaltyFilter
+    {
+        All,
+        WithPenalty,
+        NoPenalty
+    }
+
+    private enum SortMode
+    {
+        Earliest,
+        Longest
+    }
+
+    private sealed record PickupOrderRow(
+        LaundryOrder Order,
+        bool IsReady,
+        bool IsCompleted,
+        DateTimeOffset? ReferenceTime,
+        int OverduePeriods,
+        decimal PenaltyAmount
+    );
+
+    private List<LaundryOrder>? orders;
+
+    private PenaltyFilter filter = PenaltyFilter.All;
+    private SortMode sortMode = SortMode.Earliest;
+
+    // PICKUP MODAL
+    private bool showPickupModal;
+    private bool isSaving;
+    private LaundryOrder? selectedOrder;
+    private string pickupReceiver = "";
+    private string? pickupError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        orders = await Orders.AllOrdersAsync();
+    }
+
+    // OPEN MODAL
+    private void OpenPickupModal(LaundryOrder order)
+    {
+        selectedOrder = order;
+        pickupReceiver = "";
+        pickupError = null;
+        showPickupModal = true;
+    }
+
+    // CLOSE MODAL
+    private void ClosePickupModal()
+    {
+        if (isSaving)
+            return;
+
+        showPickupModal = false;
+        selectedOrder = null;
+        pickupReceiver = "";
+        pickupError = null;
+    }
+
+    // SAVE PICKUP CONFIRMATION
+    private async Task ConfirmPickupAsync()
+    {
+        if (selectedOrder == null)
+            return;
+
+        var receiver = pickupReceiver.Trim();
+
+        if (string.IsNullOrWhiteSpace(receiver))
+        {
+            pickupError = "Please enter the name of the person who picked up the order.";
+            return;
+        }
+
+        if (receiver.Length > 150)
+        {
+            pickupError = "The name cannot exceed 150 characters.";
+            return;
+        }
+
+        isSaving = true;
+        pickupError = null;
+
+        try
+        {
+            await Orders.MarkPickupCollectedAsync(
+                selectedOrder.Id,
+                receiver
+            );
+
+            // Refresh orders after successful confirmation.
+            orders = await Orders.AllOrdersAsync();
+
+            showPickupModal = false;
+            selectedOrder = null;
+            pickupReceiver = "";
+        }
+        catch (Exception ex)
+        {
+            pickupError = $"Unable to confirm pickup: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    // ONLY SHOP PICKUP ORDERS
+    private List<PickupOrderRow> pickupOrders
+    {
+        get
+        {
+            if (orders == null)
+                return new();
+
+            var now = DateTimeOffset.UtcNow;
+
+            return orders
+                .Where(o =>
+                    string.Equals(
+                        GetFulfillmentType(o),
+                        "Pickup",
+                        StringComparison.OrdinalIgnoreCase))
+                .Select(o =>
+                {
+                    var isCompleted = o.CurrentStage == OrderStage.Completed;
+
+                    // Only Ready orders can be collected.
+                    var isReady = o.CurrentStage == OrderStage.Ready;
+
+                    var readyAt = GetReadyAt(o);
+                    var createdAt = GetCreatedAt(o);
+
+                    var refTime = isReady
+                        ? (readyAt ?? createdAt)
+                        : createdAt;
+
+                    int periods = 0;
+
+                    if (!isCompleted && isReady && readyAt is { } r)
+                    {
+                        var graceEnd = r.AddDays(3);
+                        var overdue = now - graceEnd;
+
+                        if (overdue > TimeSpan.Zero)
+                        {
+                            periods = (int)Math.Ceiling(
+                                overdue.TotalHours / 24.0);
+                        }
+                    }
+
+                    return new PickupOrderRow(
+                        o,
+                        isReady,
+                        isCompleted,
+                        refTime,
+                        periods,
+                        periods * 100m
+                    );
+                })
+                .ToList();
+        }
+    }
+
+    private int penaltyCount =>
+        pickupOrders.Count(x => x.PenaltyAmount > 0);
+
+    private int noPenaltyCount =>
+        pickupOrders.Count(x => x.PenaltyAmount == 0);
+
+    // FILTER AND SORT
+    private List<PickupOrderRow> filteredPickupOrders
+    {
+        get
+        {
+            var query = filter switch
+            {
+                PenaltyFilter.WithPenalty =>
+                    pickupOrders.Where(x => x.PenaltyAmount > 0),
+
+                PenaltyFilter.NoPenalty =>
+                    pickupOrders.Where(x => x.PenaltyAmount == 0),
+
+                _ => pickupOrders.AsEnumerable()
+            };
+
+            query = sortMode == SortMode.Earliest
+                ? query
+                    .OrderBy(x => x.ReferenceTime ?? DateTimeOffset.MaxValue)
+                    .ThenBy(x => x.Order.Id)
+                : query
+                    .OrderByDescending(x => x.OverduePeriods)
+                    .ThenBy(x => x.ReferenceTime ?? DateTimeOffset.MaxValue);
+
+            return query.ToList();
+        }
+    }
+
+    // ELAPSED TIME
+    private static string FormatElapsed(DateTimeOffset? since)
+    {
+        if (since == null)
+            return "";
+
+        var span = DateTimeOffset.UtcNow - since.Value;
+
+        if (span.TotalHours < 1)
+            return $"{Math.Max(1, (int)span.TotalMinutes)}m since Ready";
+
+        if (span.TotalDays < 1)
+            return $"{(int)span.TotalHours}h since Ready";
+
+        return $"{span.TotalDays:0.#}d since Ready";
+    }
+
+    // ORDER INFORMATION
+    private static string GetFulfillmentType(LaundryOrder order)
+    {
+        return order.FulfillmentType ?? "Delivery";
+    }
+
+    private static DateTimeOffset? GetReadyAt(LaundryOrder order)
+    {
+        var prop = order.GetType().GetProperty("ReadyAt");
+
+        if (prop?.GetValue(order) is DateTimeOffset dto)
+            return dto;
+
+        if (prop?.GetValue(order) is DateTime dt)
+            return new DateTimeOffset(dt.ToUniversalTime(), TimeSpan.Zero);
+
+        return null;
+    }
+
+    private static DateTimeOffset? GetCreatedAt(LaundryOrder order)
+    {
+        return new DateTimeOffset(
+            DateTime.SpecifyKind(order.CreatedAt, DateTimeKind.Utc)
+        );
+    }
+
+    // STYLING
+    private string FilterNavClass(PenaltyFilter target) =>
+        filter == target
+            ? "rounded-xl bg-blue-900 text-amber-300 text-xs font-bold px-3.5 py-1.5 shadow-sm transition cursor-pointer"
+            : "rounded-xl bg-white hover:bg-blue-100/70 text-blue-900 border border-blue-200 text-xs font-semibold px-3.5 py-1.5 transition cursor-pointer";
+
+    private string SortButtonClass(SortMode mode) =>
+        sortMode == mode
+            ? "rounded-lg bg-amber-400 text-blue-950 text-xs font-extrabold px-3 py-1.5 transition cursor-pointer"
+            : "rounded-lg bg-white hover:bg-amber-50 text-blue-900 border border-blue-200 text-xs font-semibold px-3 py-1.5 transition cursor-pointer";
+}

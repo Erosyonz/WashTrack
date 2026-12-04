@@ -1,0 +1,407 @@
+
+@namespace WashTrack.Web.Components
+@inject IOrderService Orders
+@inject ITrackingService Tracking
+
+<section class="bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
+
+    <!-- HEADER & STAFF NOTE -->
+    <div class="px-5 py-4 bg-gradient-to-r from-blue-50 to-white border-b border-blue-100 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1">
+                <h3 class="text-base font-bold text-blue-950">Order Monitoring &amp; Stage Queue</h3>
+                <p class="text-xs text-slate-500">
+                    Advance order stages, verify QR Ph payments, collect COD payments, and track 3-day pickup windows (₱100 / 24h penalty after 3 days).
+                </p>
+            </div>
+            <span class="bg-blue-900 text-amber-300 text-xs font-bold px-3 py-1 rounded-full">
+                @(orders?.Count ?? 0) Orders
+            </span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <label for="staff-note-input" class="text-xs font-semibold text-blue-900 shrink-0">
+                Staff note for next stage change:
+            </label>
+            <input id="staff-note-input"
+                   @bind="note"
+                   placeholder="Optional note recorded when advancing stage..."
+                   class="flex-1 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition" />
+        </div>
+    </div>
+
+    <!-- BODY -->
+    <div class="p-5">
+
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm font-medium text-red-700">
+                @errorMessage
+            </div>
+        }
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm font-semibold text-blue-950">
+        <span class="text-amber-600 mr-1">✓</span>
+        @successMessage
+    </div>
+}
+        @if (orders == null)
+        {
+            <div class="py-8 text-center text-sm text-slate-500">Loading orders...</div>
+        }
+        else if (orders.Count == 0)
+        {
+            <div class="py-8 text-center text-sm text-slate-500 bg-blue-50/50 rounded-xl border border-dashed border-blue-200">
+                No orders yet.
+            </div>
+        }
+        else
+        {
+            <div class="space-y-5">
+                @foreach (var o in orders)
+                {
+                    var fulfillment = GetFulfillmentType(o);
+                    var isPickup = string.Equals(fulfillment, "Pickup", StringComparison.OrdinalIgnoreCase);
+                    var isDelivery = !isPickup;
+
+                    var readyAt = GetReadyAt(o);
+                    var overduePeriods = CalculateOverduePeriods(readyAt, o.CurrentStage, isPickup);
+                    var penaltyAmount = overduePeriods * 100m;
+                    var effectiveTotal = o.TotalAmount + penaltyAmount;
+
+                    var isQrPh = o.PaymentMethod == PaymentMethod.GCash;
+                    var hasPaymentProof = !string.IsNullOrWhiteSpace(o.PaymentProofUrl);
+                    var isPaymentVerified = o.PaymentStatus == PaymentStatus.Paid;
+
+                    <article class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm hover:border-blue-300 transition space-y-4">
+
+                        <!-- TOP BAR: TRACKING CODE, TOTAL, FULFILLMENT & PAYMENT -->
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
+                                <span class="text-base font-extrabold text-blue-950">
+                                    @o.TrackingCode
+                                </span>
+                                <span class="text-slate-300 font-bold">·</span>
+                                <span class="text-sm sm:text-base font-extrabold text-blue-800">
+                                    ₱@effectiveTotal.ToString("N2")
+                                </span>
+
+                                @if (isPickup)
+                                {
+                                    <span class="rounded-full bg-amber-100 text-blue-950 border border-amber-300 text-[11px] font-bold px-3 py-1">
+                                        Shop Pickup (3-Day Window)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="rounded-full bg-blue-100 text-blue-800 text-[11px] font-bold px-3 py-1">
+                                        Delivery (+₱75 Fee)
+                                    </span>
+                                }
+
+                                @if (penaltyAmount > 0)
+                                {
+                                    <span class="rounded-full bg-amber-400 text-blue-950 border border-amber-500 text-[11px] font-extrabold px-3 py-1">
+                                        Overdue (@(overduePeriods * 24)h+) · +₱@penaltyAmount.ToString("N2") Penalty
+                                    </span>
+                                }
+                            </div>
+
+                            <span class="@PaymentBadgeClass(o.PaymentStatus)">
+                                @o.PaymentMethod · @PaymentStatusLabel(o.PaymentStatus)
+                            </span>
+                        </div>
+
+                        <!-- PICKUP WINDOW / ADDRESS STRIP -->
+                        @if (!string.IsNullOrWhiteSpace(o.PickupAddress) || readyAt != null)
+                        {
+                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs text-slate-600 bg-blue-50/50 border border-blue-100 rounded-xl px-4 py-3">
+                                @if (!string.IsNullOrWhiteSpace(o.PickupAddress))
+                                {
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-semibold text-blue-900">Address:</span>
+                                        <span>@o.PickupAddress</span>
+                                    </div>
+                                }
+
+                                @if (readyAt is { } r)
+                                {
+                                    var graceEnd = r.ToLocalTime().AddDays(3);
+
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-semibold text-blue-900">Ready since:</span>
+                                        <span>@r.ToLocalTime().ToString("MMM d, h:mm tt")</span>
+
+                                        @if (isPickup && o.CurrentStage != OrderStage.Completed)
+                                        {
+                                            <span class="font-semibold text-amber-800">
+                                                · Free window until @graceEnd.ToString("MMM d, h:mm tt")
+                                            </span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        
+<!-- QR PH PAYMENT SCREENSHOT & VERIFICATION -->
+@if (isQrPh)
+{
+    <div class="rounded-xl border border-blue-200 bg-white p-4 space-y-3">
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h4 class="text-sm font-extrabold text-blue-950">
+                    QR Ph Payment Screenshot
+                </h4>
+                <p class="text-xs text-slate-500 mt-1">
+                    Customer's uploaded payment receipt.
+                </p>
+            </div>
+
+            @if (isPaymentVerified)
+            {
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-900 border border-blue-900 px-3 py-1.5 text-xs font-bold text-white">
+                    <span class="text-amber-300">✓</span>
+                    Payment Verified
+                </span>
+            }
+            else if (!hasPaymentProof)
+            {
+                <span class="rounded-full bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs font-bold text-blue-950">
+                    Screenshot Missing
+                </span>
+            }
+            else
+            {
+                <span class="rounded-full bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs font-bold text-blue-950">
+                    Awaiting Verification
+                </span>
+            }
+        </div>
+
+        @if (hasPaymentProof)
+        {
+            <div class="flex flex-wrap items-center gap-2">
+
+                <!-- VIEW SCREENSHOT -->
+                <a href="@o.PaymentProofUrl"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs sm:text-sm font-bold px-4 py-2.5 shadow-sm transition">
+                    <span>View Payment Screenshot</span>
+                    
+                </a>
+
+                <!-- VERIFY PAYMENT -->
+                @if (!isPaymentVerified && o.PaymentStatus == PaymentStatus.Pending)
+                {
+                    <button type="button"
+                            disabled="@(busyOrderId != 0)"
+                            @onclick="() => VerifyPayment(o.Id)"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-blue-950 text-xs sm:text-sm font-extrabold px-4 py-2.5 shadow-sm transition cursor-pointer border border-amber-500">
+                        @(busyOrderId == o.Id ? "Verifying..." : "Verify Payment")
+                        @if (busyOrderId != o.Id)
+                        {
+                            <span>✓</span>
+                        }
+                    </button>
+                }
+            </div>
+
+            @if (!isPaymentVerified)
+            {
+                <p class="text-[11px] text-slate-500">
+                    Review the uploaded screenshot before confirming the payment.
+                </p>
+            }
+        }
+    </div>
+}
+
+
+                        <!-- STAGE STEPPER -->
+                        <div class="rounded-xl bg-blue-50/40 border border-blue-100 px-4 py-3 overflow-x-auto">
+                            <OrderStageStepper Current="o.CurrentStage" FulfillmentType="@fulfillment" />
+                        </div>
+
+                        <!-- ACTION BUTTONS -->
+                        <div class="pt-1 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
+
+                                @if (o.CurrentStage != OrderStage.Completed &&
+                                     !(isPickup && o.CurrentStage == OrderStage.Ready))
+                                {
+                                    <button type="button"
+                                            disabled="@(busyOrderId != 0)"
+                                            style="background-color:#1e3a8a;color:#ffffff;"
+                                            class="inline-flex items-center gap-2 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:opacity-60 text-white text-xs sm:text-sm font-bold px-4 py-2.5 shadow-sm transition cursor-pointer"
+                                            @onclick="() => Advance(o.Id)">
+                                        <span style="color:#ffffff;">@(busyOrderId == o.Id ? "Updating..." : "Advance stage")</span>
+                                        <span style="color:#fcd34d;">→</span>
+                                    </button>
+                                }
+
+                                <!-- COD COLLECTION: DELIVERY ORDERS ONLY -->
+                                @if (isDelivery &&
+                                     o.PaymentMethod == PaymentMethod.COD &&
+                                     o.PaymentStatus == PaymentStatus.CodUncollected)
+                                {
+                                    <button type="button"
+                                            disabled="@(busyOrderId != 0)"
+                                            style="background-color:#fbbf24;color:#172554;"
+                                            class="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-blue-950 text-xs sm:text-sm font-bold px-4 py-2.5 shadow-sm transition cursor-pointer"
+                                            @onclick="() => Collect(o.Id)">
+                                        <span>Mark COD collected</span>
+                                    </button>
+                                }
+
+                                @if (isPickup && o.CurrentStage == OrderStage.Ready)
+                                {
+                                    <span class="text-xs font-semibold text-green-700">
+                                        <i class="bi bi-info-circle mr-1"></i>
+                                        Awaiting shop pickup confirmation
+                                    </span>
+                                }
+
+                            </div>
+
+                            @if (penaltyAmount > 0)
+                            {
+                                <span class="text-xs font-semibold text-blue-900">
+                                    Base ₱@o.TotalAmount.ToString("N2") + ₱@penaltyAmount.ToString("N2") storage penalty
+                                </span>
+                            }
+                        </div>
+
+                    </article>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    List<LaundryOrder>? orders;
+    string note = "";
+    string errorMessage = "";
+    string successMessage = "";
+    int busyOrderId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        orders = await Orders.AllOrdersAsync();
+    }
+
+    async Task VerifyPayment(int id)
+    {
+        if (busyOrderId != 0) return;
+
+        busyOrderId = id;
+        errorMessage = "";
+        successMessage = "";
+
+        try
+        {
+            await Orders.VerifyPaymentAsync(id);
+
+            orders = await Orders.AllOrdersAsync();
+
+            successMessage = "Payment successfully verified.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busyOrderId = 0;
+        }
+    }
+
+    async Task Advance(int id)
+    {
+        if (busyOrderId != 0) return;
+
+        busyOrderId = id;
+        errorMessage = "";
+        successMessage = "";
+
+        try
+        {
+            await Tracking.AdvanceAsync(id, note);
+            note = "";
+            orders = await Orders.AllOrdersAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busyOrderId = 0;
+        }
+    }
+
+    async Task Collect(int id)
+    {
+        if (busyOrderId != 0) return;
+
+        busyOrderId = id;
+        errorMessage = "";
+        successMessage = "";
+
+        try
+        {
+            await Tracking.MarkCodCollectedAsync(id);
+            orders = await Orders.AllOrdersAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busyOrderId = 0;
+        }
+    }
+
+    private static string PaymentStatusLabel(PaymentStatus status) =>
+        status == PaymentStatus.CodUncollected || status == PaymentStatus.Pending
+            ? "Pending"
+            : "Completed";
+
+    private static string GetFulfillmentType(LaundryOrder order) =>
+        string.IsNullOrWhiteSpace(order.FulfillmentType)
+            ? "Delivery"
+            : order.FulfillmentType;
+
+    private static DateTimeOffset? GetReadyAt(LaundryOrder order)
+    {
+        return order.ReadyAt;
+    }
+
+    private static int CalculateOverduePeriods(
+        DateTimeOffset? readyAt,
+        OrderStage stage,
+        bool isPickup)
+    {
+        if (!isPickup || readyAt is null || stage == OrderStage.Completed)
+            return 0;
+
+        var deadline = readyAt.Value.AddDays(3);
+        var overdue = DateTimeOffset.UtcNow - deadline;
+
+        if (overdue <= TimeSpan.Zero)
+            return 0;
+
+        return (int)Math.Ceiling(overdue.TotalHours / 24.0);
+    }
+
+    private static string PaymentBadgeClass(PaymentStatus status) =>
+        status == PaymentStatus.CodUncollected || status == PaymentStatus.Pending
+            ? "text-xs font-bold rounded-full bg-amber-100 text-blue-950 border border-amber-300 px-3.5 py-1"
+            : "text-xs font-bold rounded-full bg-blue-900 text-white px-3.5 py-1";
+}
