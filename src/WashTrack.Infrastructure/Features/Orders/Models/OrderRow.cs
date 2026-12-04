@@ -26,4 +26,7 @@ namespace WashTrack.Infrastructure.Models;
 
     [Column("ready_at")]
     public DateTimeOffset? ReadyAt { get; set; }
+
+    [Column("payment_proof_url")]
+    public string? PaymentProofUrl { get; set; }
 }

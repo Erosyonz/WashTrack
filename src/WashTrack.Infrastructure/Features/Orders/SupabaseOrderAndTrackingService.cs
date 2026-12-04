@@ -84,83 +84,151 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
     });
 }
 
-    // CREATE ORDER
-    public async Task<OrderCreationResult> CreateOrderAsync(
-        CreateOrderRequest request)
-    {
-        var me = _auth.CurrentProfile;
+    
+// CREATE ORDER
+public async Task<OrderCreationResult> CreateOrderAsync(
+    CreateOrderRequest request)
+{
+    var me = _auth.CurrentProfile;
 
-        if (me == null)
+    if (me == null)
+    {
+        return new OrderCreationResult(
+            false, null, 0, "Please sign in.");
+    }
+
+    try
+    {
+        if (request.Lines == null || request.Lines.Count == 0)
         {
             return new OrderCreationResult(
-                false, null, 0, "Please sign in.");
+                false, null, 0, "Pick at least one service.");
         }
 
-        try
+        if (request.Lines.Any(line =>
+            line.ServiceId <= 0 || line.Quantity <= 0))
         {
-            if (request.Lines == null || request.Lines.Count == 0)
-            {
-                return new OrderCreationResult(
-                    false, null, 0, "Pick at least one service.");
-            }
+            return new OrderCreationResult(
+                false, null, 0,
+                "Invalid service selection or quantity.");
+        }
 
-            if (request.Lines.Any(line =>
-                line.ServiceId <= 0 || line.Quantity <= 0))
+        var isPickup = string.Equals(
+            request.FulfillmentType?.Trim(),
+            "Pickup",
+            StringComparison.OrdinalIgnoreCase);
+
+        var normalizedFulfillment =
+            isPickup ? "Pickup" : "Delivery";
+
+        // PAYMENT SCREENSHOT UPLOAD
+        string? paymentProofUrl = null;
+
+        if (request.Method == PaymentMethod.GCash)
+        {
+            if (request.PaymentProofBytes is not { Length: > 0 })
             {
                 return new OrderCreationResult(
                     false, null, 0,
-                    "Invalid service selection or quantity.");
+                    "Please upload your QR Ph payment screenshot.");
             }
 
-            var isPickup = string.Equals(
-                request.FulfillmentType?.Trim(),
-                "Pickup",
-                StringComparison.OrdinalIgnoreCase);
+            var contentType = request.PaymentProofContentType;
 
-            var normalizedFulfillment =
-                isPickup ? "Pickup" : "Delivery";
-
-            var parameters = new Dictionary<string, object>
+            if (contentType is not ("image/jpeg" or "image/png" or "image/webp"))
             {
-                ["p_fulfillment_type"] = normalizedFulfillment,
-                ["p_pickup_address"] = request.PickupAddress,
-                ["p_instructions"] = request.Instructions!,
-                ["p_payment_method"] = request.Method.ToString(),
-                ["p_estimated_ready_at"] = request.EstimatedReadyAt!,
-                ["p_lines"] = request.Lines.Select(line => new
-                {
-                    service_id = line.ServiceId,
-                    quantity = line.Quantity
-                }).ToList()
+                return new OrderCreationResult(
+                    false, null, 0,
+                    "Invalid payment screenshot format.");
+            }
+
+            var extension = contentType switch
+            {
+                "image/jpeg" => ".jpg",
+                "image/png" => ".png",
+                "image/webp" => ".webp",
+                _ => throw new InvalidOperationException(
+                    "Unsupported payment screenshot format.")
             };
 
-            var result = await _db.Rpc<List<CreateOrderRpcResult>>(
-                "create_laundry_order",
-                parameters
-            );
+            // Unique filename for every uploaded screenshot.
+            var storagePath =
+                $"{me.Id}/{Guid.NewGuid()}{extension}";
 
-            var createdOrder = result?.FirstOrDefault();
+            // Upload screenshot to Supabase Storage.
+            var bucket = _db.Storage.From("payment-proofs");
 
-            if (createdOrder == null)
-            {
-                return new OrderCreationResult(
-                    false, null, 0,
-                    "The order could not be created.");
-            }
+            await bucket.Upload(
+                request.PaymentProofBytes,
+                storagePath,
+                new Supabase.Storage.FileOptions
+                {
+                    ContentType = contentType,
+                    CacheControl = "3600",
+                    Upsert = false
+                });
 
-            return new OrderCreationResult(
-                true,
-                createdOrder.OrderId,
-                createdOrder.TotalAmount,
-                null
-            );
+            // Generate the URL of the uploaded screenshot.
+            paymentProofUrl = bucket.GetPublicUrl(storagePath);
         }
-        catch (Exception ex)
+
+        // SEND SCREENSHOT URL TO DATABASE RPC
+        var parameters = new Dictionary<string, object>
+        {
+            ["p_fulfillment_type"] = normalizedFulfillment,
+            ["p_pickup_address"] = request.PickupAddress,
+            ["p_instructions"] = request.Instructions!,
+            ["p_payment_method"] = request.Method.ToString(),
+            ["p_estimated_ready_at"] = request.EstimatedReadyAt!,
+            ["p_payment_proof_url"] = paymentProofUrl!,
+            ["p_lines"] = request.Lines.Select(line => new
+            {
+                service_id = line.ServiceId,
+                quantity = line.Quantity
+            }).ToList()
+        };
+
+        var result = await _db.Rpc<List<CreateOrderRpcResult>>(
+            "create_laundry_order",
+            parameters
+        );
+
+        var createdOrder = result?.FirstOrDefault();
+
+        if (createdOrder == null)
         {
             return new OrderCreationResult(
-                false, null, 0, ex.Message);
+                false, null, 0,
+                "The order could not be created.");
         }
+
+        return new OrderCreationResult(
+            true,
+            createdOrder.OrderId,
+            createdOrder.TotalAmount,
+            null
+        );
     }
+    // catch (Exception ex)
+    // {
+    //     return new OrderCreationResult(
+    //         false, null, 0, ex.Message);
+    // }
+
+    catch (Exception ex)
+{
+    Console.WriteLine("WASHTRACK ORDER ERROR:");
+    Console.WriteLine(ex.ToString());
+
+    return new OrderCreationResult(
+        false,
+        null,
+        0,
+        $"Order creation failed: {ex.Message}"
+    );
+}
+}
+
 
     // MAP DATABASE ORDER TO DOMAIN MODEL
     private static LaundryOrder Map(OrderRow order) => new()
@@ -178,6 +246,8 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         CurrentStage = Enum.Parse<OrderStage>(order.CurrentStage),
         PaymentMethod = Enum.Parse<PaymentMethod>(order.PaymentMethod),
         PaymentStatus = Enum.Parse<PaymentStatus>(order.PaymentStatus),
+
+        PaymentProofUrl = order.PaymentProofUrl,
 
         TotalAmount = order.TotalAmount,
         EstimatedReadyAt = order.EstimatedReadyAt,
@@ -294,4 +364,50 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         [JsonProperty("total_amount")]
         public decimal TotalAmount { get; set; }
     }
+
+
+    // VERIFY QR PH PAYMENT
+    public async Task VerifyPaymentAsync(int orderId)
+    {
+        var order = await _db
+            .From<OrderRow>()
+            .Where(o => o.Id == orderId)
+            .Single();
+
+        if (order == null)
+        {
+            throw new InvalidOperationException("Order not found.");
+        }
+
+        if (order.PaymentMethod != PaymentMethod.GCash.ToString())
+        {
+            throw new InvalidOperationException(
+                "Only QR Ph payments can be verified here.");
+        }
+
+        if (string.IsNullOrWhiteSpace(order.PaymentProofUrl))
+        {
+            throw new InvalidOperationException(
+                "This order has no uploaded payment screenshot.");
+        }
+
+        if (order.PaymentStatus == PaymentStatus.Paid.ToString())
+        {
+            throw new InvalidOperationException(
+                "This payment has already been verified.");
+        }
+
+        if (order.PaymentStatus != PaymentStatus.Pending.ToString())
+        {
+            throw new InvalidOperationException(
+                "This payment cannot be verified in its current status.");
+        }
+
+        // Mark payment as verified.
+        order.PaymentStatus = PaymentStatus.Paid.ToString();
+
+        // Save updated payment status to Supabase.
+        await _db.From<OrderRow>().Update(order);
+    }
+
 }

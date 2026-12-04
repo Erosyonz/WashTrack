@@ -19,4 +19,6 @@ public class LaundryOrder
     public string? PickedUpBy { get; set; }
     public DateTimeOffset? PickedUpAt { get; set; }
     public DateTimeOffset? ReadyAt { get; set; }
+
+    public string? PaymentProofUrl { get; set; }
 }
