@@ -13,7 +13,6 @@ See [`docs/architecture/project-structure.md`](docs/architecture/project-structu
 - Authentication: sign in and registration
 - Booking: pickup scheduling and laundry service selection
 - Orders: customer order history and stage tracking
-- Wallet: balance and top-up history
 - Fabric care: care-label photo upload and symbol guide
 - Admin: workload, pickup capacity, and order queue management
 

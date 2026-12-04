@@ -1,3 +1,4 @@
+
 namespace WashTrack.Domain;
 
 public class LaundryServiceItem

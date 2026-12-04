@@ -9,15 +9,13 @@ public record OrderLineSelection(
 );
 
 public record CreateOrderRequest(
-    int TimeSlotId,
     string PickupAddress,
-    double? PinLatitude,
-    double? PinLongitude,
     string? Instructions,
     List<OrderLineSelection> Lines,
     PaymentMethod Method,
     string? PaymentReference,
-    DateTime? EstimatedReadyAt
+    DateTime? EstimatedReadyAt,
+    string FulfillmentType = "Delivery"
 );
 
 public record OrderCreationResult(
@@ -36,6 +34,11 @@ public interface IOrderService
     Task<List<LaundryOrder>> MyOrdersAsync();
 
     Task<List<LaundryOrder>> AllOrdersAsync();
+
+    Task MarkPickupCollectedAsync(
+        int orderId,
+        string pickedUpBy
+    );
 
     decimal CalculateTotal(
         IEnumerable<OrderLineSelection> lines,

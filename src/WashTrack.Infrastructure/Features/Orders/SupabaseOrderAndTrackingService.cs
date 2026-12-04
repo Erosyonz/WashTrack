@@ -19,8 +19,7 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         _auth = auth;
     }
 
-    // Used by the booking UI for its preliminary total display.
-    // The database recalculates the actual order total when submitting.
+    // Calculate preliminary order total.
     public decimal CalculateTotal(
         IEnumerable<OrderLineSelection> lines,
         IEnumerable<LaundryServiceItem> services)
@@ -30,6 +29,62 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
             * line.Quantity);
     }
 
+    // CONFIRM SHOP PICKUP
+    public async Task MarkPickupCollectedAsync(
+    int orderId,
+    string pickedUpBy)
+{
+    if (string.IsNullOrWhiteSpace(pickedUpBy))
+    {
+        throw new ArgumentException(
+            "Please enter the name of the person who collected the order.");
+    }
+
+    var order = await _db
+        .From<OrderRow>()
+        .Where(o => o.Id == orderId)
+        .Single();
+
+    if (order == null)
+        throw new InvalidOperationException("Order not found.");
+
+    if (!string.Equals(
+        order.FulfillmentType,
+        "Pickup",
+        StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException(
+            "This order is not a shop pickup order.");
+    }
+
+    if (order.CurrentStage != OrderStage.Ready.ToString())
+    {
+        throw new InvalidOperationException(
+            "Only orders marked Ready can be picked up.");
+    }
+
+    var collectorName = pickedUpBy.Trim();
+
+    // Automatically generate pickup date and time.
+    var pickupTime = DateTimeOffset.UtcNow;
+
+    order.PickedUpBy = collectorName;
+    order.PickedUpAt = pickupTime;
+    order.CurrentStage = OrderStage.Completed.ToString();
+
+    // Save pickup information.
+    await _db.From<OrderRow>().Update(order);
+
+    // Record completion in order history.
+    await _db.From<StageLogRow>().Insert(new StageLogRow
+    {
+        OrderId = orderId,
+        Stage = OrderStage.Completed.ToString(),
+        Note = $"Picked up by {collectorName}."
+    });
+}
+
+    // CREATE ORDER
     public async Task<OrderCreationResult> CreateOrderAsync(
         CreateOrderRequest request)
     {
@@ -53,15 +108,22 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
                 line.ServiceId <= 0 || line.Quantity <= 0))
             {
                 return new OrderCreationResult(
-                    false, null, 0, "Invalid service selection or quantity.");
+                    false, null, 0,
+                    "Invalid service selection or quantity.");
             }
+
+            var isPickup = string.Equals(
+                request.FulfillmentType?.Trim(),
+                "Pickup",
+                StringComparison.OrdinalIgnoreCase);
+
+            var normalizedFulfillment =
+                isPickup ? "Pickup" : "Delivery";
 
             var parameters = new Dictionary<string, object>
             {
-                ["p_time_slot_id"] = request.TimeSlotId,
+                ["p_fulfillment_type"] = normalizedFulfillment,
                 ["p_pickup_address"] = request.PickupAddress,
-                ["p_pin_latitude"] = request.PinLatitude!,
-                ["p_pin_longitude"] = request.PinLongitude!,
                 ["p_instructions"] = request.Instructions!,
                 ["p_payment_method"] = request.Method.ToString(),
                 ["p_estimated_ready_at"] = request.EstimatedReadyAt!,
@@ -82,7 +144,8 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
             if (createdOrder == null)
             {
                 return new OrderCreationResult(
-                    false, null, 0, "The order could not be created.");
+                    false, null, 0,
+                    "The order could not be created.");
             }
 
             return new OrderCreationResult(
@@ -99,22 +162,33 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         }
     }
 
+    // MAP DATABASE ORDER TO DOMAIN MODEL
     private static LaundryOrder Map(OrderRow order) => new()
     {
         Id = order.Id,
         TrackingCode = order.TrackingCode,
         CustomerId = order.CustomerId,
-        TimeSlotId = order.TimeSlotId,
         PickupAddress = order.PickupAddress,
+
+        FulfillmentType =
+            string.IsNullOrWhiteSpace(order.FulfillmentType)
+                ? "Delivery"
+                : order.FulfillmentType,
+
         CurrentStage = Enum.Parse<OrderStage>(order.CurrentStage),
         PaymentMethod = Enum.Parse<PaymentMethod>(order.PaymentMethod),
         PaymentStatus = Enum.Parse<PaymentStatus>(order.PaymentStatus),
+
         TotalAmount = order.TotalAmount,
         EstimatedReadyAt = order.EstimatedReadyAt,
-        CreatedAt = order.CreatedAt
+        CreatedAt = order.CreatedAt,
+
+        PickedUpBy = order.PickedUpBy,
+        PickedUpAt = order.PickedUpAt,
+        ReadyAt = order.ReadyAt,
     };
 
-    // RLS determines which orders the signed-in user can retrieve.
+    // GET CUSTOMER ORDERS
     public async Task<List<LaundryOrder>> MyOrdersAsync()
     {
         var response = await _db
@@ -125,11 +199,13 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         return response.Models.Select(Map).ToList();
     }
 
+    // GET ALL ACCESSIBLE ORDERS
     public Task<List<LaundryOrder>> AllOrdersAsync()
     {
         return MyOrdersAsync();
     }
 
+    // ORDER HISTORY
     public async Task<List<OrderStageLog>> HistoryAsync(int orderId)
     {
         var response = await _db
@@ -148,6 +224,7 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         }).ToList();
     }
 
+    // ADVANCE ORDER STATUS
     public async Task AdvanceAsync(int orderId, string? note)
     {
         var order = await _db
@@ -158,13 +235,29 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         if (order == null)
             return;
 
-        var next = StageRules.Next(
-            Enum.Parse<OrderStage>(order.CurrentStage));
+        var current = Enum.Parse<OrderStage>(order.CurrentStage);
+
+        var isPickup = string.Equals(
+            order.FulfillmentType,
+            "Pickup",
+            StringComparison.OrdinalIgnoreCase);
+
+        // Pickup orders must use the Confirm Pickup modal.
+        if (current == OrderStage.Ready && isPickup)
+            return;
+
+        OrderStage? next = StageRules.Next(current);
 
         if (next == null)
             return;
 
         order.CurrentStage = next.ToString()!;
+
+        if (next == OrderStage.Ready)
+        {
+            order.ReadyAt = DateTimeOffset.UtcNow;
+        }
+
 
         await _db.From<OrderRow>().Update(order);
 
@@ -176,6 +269,7 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         });
     }
 
+    // MARK COD PAYMENT AS COLLECTED
     public async Task MarkCodCollectedAsync(int orderId)
     {
         var order = await _db
@@ -191,7 +285,7 @@ public class SupabaseOrderAndTrackingService : IOrderService, ITrackingService
         }
     }
 
-    // Maps the result returned by the PostgreSQL RPC function.
+    // CREATE ORDER RPC RESULT
     private class CreateOrderRpcResult
     {
         [JsonProperty("order_id")]
