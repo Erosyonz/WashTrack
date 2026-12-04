@@ -1,0 +1,24 @@
+@namespace WashTrack.Web.Components
+@page "/book"
+@attribute [Authorize(Roles = "User")]
+@layout CustomerLayout
+@using WashTrack.Web.Components.Features.Booking.Components
+
+<div class="space-y-6">
+    <div class="pb-4 border-b border-blue-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-blue-950 tracking-tight">
+                Book a pickup and delivery
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600">
+                Schedule your laundry pickup with live turnaround estimation.
+            </p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 self-start sm:self-auto bg-white border border-blue-200 text-blue-800 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm">
+            <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+            Customer Booking
+        </span>
+    </div>
+
+    <BookPickupForm />
+</div>

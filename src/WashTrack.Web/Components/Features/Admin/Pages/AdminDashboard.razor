@@ -1,0 +1,39 @@
+
+@namespace WashTrack.Web.Components
+@page "/admin"
+@attribute [Authorize(Roles = "Admin")]
+@using WashTrack.Web.Components
+@layout AdminLayout
+
+<PageTitle>Admin Dashboard | WashTrack</PageTitle>
+
+<div class="space-y-6">
+
+    <!-- Dashboard Header -->
+    <div class="mb-6 pb-4 border-b border-blue-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-blue-950 tracking-tight">
+                Operations Control
+            </h1>
+
+            <p class="text-xs sm:text-sm text-slate-600">
+                Manage pickup windows, penalties, and live shop turnaround parameters.
+            </p>
+        </div>
+
+        <span class="inline-flex items-center gap-1.5 self-start sm:self-auto bg-white border border-blue-200 text-blue-800 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm">
+            <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+            Admin Workspace
+        </span>
+    </div>
+
+    <!-- Dashboard Panels -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <ShopWorkloadPanel />
+        <PickupSlotCapacityPanel />
+    </div>
+
+    <!-- Admin Order Queue -->
+    <AdminOrderQueue />
+
+</div>

@@ -1,3 +1,13 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+
+/* Active admin sidebar navigation */
+nav a.active {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: white;
+    border-left: 4px solid #fbbf24;
+    font-weight: 700;
+    padding-left: 10px;
+}

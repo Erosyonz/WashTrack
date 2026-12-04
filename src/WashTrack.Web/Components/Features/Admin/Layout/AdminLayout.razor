@@ -1,0 +1,104 @@
+
+@namespace WashTrack.Web.Components
+@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Routing
+@inject IAuthService Auth
+@inject NavigationManager Nav
+
+<div class="min-h-screen bg-blue-50/70 text-slate-900 flex flex-col md:flex-row">
+
+    <!-- SIDEBAR -->
+    <aside class="w-full md:w-64 md:shrink-0 md:sticky md:top-0 md:h-screen md:overflow-y-auto bg-gradient-to-b from-blue-900 via-blue-800 to-blue-950 text-white shadow-md flex flex-col justify-between">
+
+        <div>
+
+            <!-- BRAND -->
+            <div class="px-5 py-5 border-b border-white/10 flex items-center justify-between md:block">
+                <a href="/admin" class="flex items-center gap-2.5 group">
+                    <span class="h-3 w-3 rounded-full bg-amber-400 ring-4 ring-amber-400/25"></span>
+
+                    <span class="font-bold tracking-tight text-lg text-white group-hover:text-amber-200 transition-colors">
+                        WashTrack
+                    </span>
+                </a>
+
+                <button @onclick="SignOut"
+                        class="md:hidden px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-blue-950 text-xs font-semibold transition cursor-pointer">
+                    Sign out
+                </button>
+            </div>
+
+            <!-- NAVIGATION -->
+            <nav class="p-3 space-y-1 text-sm font-medium"
+                 aria-label="Admin navigation">
+
+                <!-- DASHBOARD -->
+                <NavLink href="/admin"
+                         Match="NavLinkMatch.All"
+                         class="@BaseNavClass"
+                         ActiveClass="@ActiveNavClass">
+
+                    <span class="h-2 w-2 rounded-full bg-amber-400 shrink-0"></span>
+                    <span>Dashboard</span>
+
+                </NavLink>
+
+                <!-- FABRIC CARE -->
+                <NavLink href="/admin/fabric-care"
+                         Match="NavLinkMatch.Prefix"
+                         class="@BaseNavClass"
+                         ActiveClass="@ActiveNavClass">
+
+                    <span class="h-2 w-2 rounded-full bg-amber-400 shrink-0"></span>
+                    <span>Fabric Care</span>
+
+                </NavLink>
+
+            </nav>
+
+        </div>
+
+        <!-- SIDEBAR FOOTER -->
+        <div class="hidden md:block p-4 border-t border-white/10 space-y-3">
+
+            <button @onclick="SignOut"
+                    class="w-full px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 text-sm font-semibold shadow-sm transition cursor-pointer">
+                Sign out
+            </button>
+
+        </div>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+        <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+            <div class="space-y-6">
+                @Body
+            </div>
+
+        </main>
+
+    </div>
+
+</div>
+
+@code {
+
+    private const string BaseNavClass =
+        "flex items-center gap-3 px-3.5 py-2.5 rounded-xl " +
+        "border-l-4 border-transparent " +
+        "text-white transition-all duration-200 " +
+        "hover:bg-white/10 hover:text-amber-200";
+
+    private const string ActiveNavClass =
+        "bg-white/15 !border-amber-400 !text-amber-200 font-bold shadow-sm";
+
+    private async Task SignOut()
+    {
+        await Auth.SignOutAsync();
+        Nav.NavigateTo("/");
+    }
+}

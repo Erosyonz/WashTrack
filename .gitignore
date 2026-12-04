@@ -41,3 +41,4 @@ appsettings.json
 Thumbs.db
 *~
 *.swp
+.fake

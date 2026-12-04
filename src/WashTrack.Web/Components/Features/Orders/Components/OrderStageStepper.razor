@@ -1,0 +1,69 @@
+@namespace WashTrack.Web.Components
+
+<ol class="flex flex-wrap items-center gap-2.5 my-1">
+    @{
+        var stages = VisibleStages;
+        var isCompletedOrder = Current == OrderStage.Completed;
+        var currentIndex = Array.IndexOf(stages, Current);
+    }
+    @for (int i = 0; i < stages.Length; i++)
+    {
+        var stage = stages[i];
+        var done = isCompletedOrder || (currentIndex >= 0 && i < currentIndex);
+        var isCurrent = !isCompletedOrder && i == currentIndex;
+
+        <li class="flex items-center gap-1.5 text-xs">
+            <span class="w-6 h-6 rounded-full grid place-items-center font-extrabold transition @(BadgeClass(done, isCurrent, isCompletedOrder && i == stages.Length - 1))">
+                @(done || (isCompletedOrder && i == stages.Length - 1) ? "✓" : (i + 1).ToString())
+            </span>
+            <span class="@LabelClass(done, isCurrent, isCompletedOrder && i == stages.Length - 1)">
+                @FormatStageName(stage)
+            </span>
+        </li>
+
+        @if (i < stages.Length - 1)
+        {
+            <li aria-hidden="true" class="text-blue-200 font-bold text-xs select-none">→</li>
+        }
+    }
+</ol>
+
+@code {
+    [Parameter] public OrderStage Current { get; set; }
+    [Parameter] public string? FulfillmentType { get; set; }
+
+    private bool IsPickup =>
+        string.Equals(FulfillmentType?.Trim(), "Pickup", StringComparison.OrdinalIgnoreCase);
+
+    private OrderStage[] VisibleStages =>
+        IsPickup
+            ? Enum.GetValues<OrderStage>()
+                .Where(s => s != OrderStage.OutForDelivery)
+                .ToArray()
+            : Enum.GetValues<OrderStage>();
+
+    private static string FormatStageName(OrderStage stage) => stage switch
+    {
+        OrderStage.PickedUp => "Picked Up",
+        OrderStage.OutForDelivery => "Out for Delivery",
+        _ => stage.ToString()
+    };
+
+    private static string BadgeClass(bool done, bool isCurrent, bool isFinalCompleted)
+    {
+        if (isCurrent)
+            return "bg-amber-400 text-blue-950 ring-2 ring-amber-300";
+        if (done || isFinalCompleted)
+            return "bg-blue-900 text-amber-300";
+        return "bg-blue-100 text-blue-700";
+    }
+
+    private static string LabelClass(bool done, bool isCurrent, bool isFinalCompleted)
+    {
+        if (isCurrent || isFinalCompleted)
+            return "font-extrabold text-blue-950";
+        if (done)
+            return "font-semibold text-blue-800";
+        return "font-medium text-slate-500";
+    }
+}
