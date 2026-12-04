@@ -15,7 +15,10 @@ public record CreateOrderRequest(
     PaymentMethod Method,
     string? PaymentReference,
     DateTime? EstimatedReadyAt,
-    string FulfillmentType = "Delivery"
+    string FulfillmentType = "Delivery",
+    byte[]? PaymentProofBytes = null,
+    string? PaymentProofFileName = null,
+    string? PaymentProofContentType = null
 );
 
 public record OrderCreationResult(
@@ -30,7 +33,7 @@ public interface IOrderService
     Task<OrderCreationResult> CreateOrderAsync(
         CreateOrderRequest request
     );
-
+    
     Task<List<LaundryOrder>> MyOrdersAsync();
 
     Task<List<LaundryOrder>> AllOrdersAsync();
@@ -39,6 +42,9 @@ public interface IOrderService
         int orderId,
         string pickedUpBy
     );
+
+    // Admin verifies a customer's QR Ph payment.
+    Task VerifyPaymentAsync(int orderId);
 
     decimal CalculateTotal(
         IEnumerable<OrderLineSelection> lines,

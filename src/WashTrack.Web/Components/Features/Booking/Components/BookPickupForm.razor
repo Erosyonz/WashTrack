@@ -1,4 +1,4 @@
-
+@using Microsoft.AspNetCore.Components.Forms
 @namespace WashTrack.Web.Components.Features.Booking.Components
 
 @using WashTrack.Application
@@ -276,9 +276,61 @@
                         Amount due: <span class="font-bold text-blue-950">₱@total.ToString("N2")</span>. Your order will stay pending until payment is verified.
                     </p>
 
-                    <img src="/images/qrph-placeholder.png"
+                    <img src="/images/qrA.jpeg"
                          alt="QR Ph Payment Code"
                          class="mt-3 h-48 w-48 rounded-xl border border-amber-300 bg-white p-2 object-contain shadow-sm" />
+
+                    <div class="mt-4">
+                        <label class="block text-xs font-bold text-blue-950 mb-2">
+                            Upload Payment Screenshot (Required)
+                        </label>
+
+                        <InputFile OnChange="OnPaymentProofSelected"
+                                accept="image/png,image/jpeg,image/webp"
+                                class="block w-full text-xs text-slate-700
+                                        file:mr-3 file:rounded-lg file:border-0
+                                        file:bg-blue-900 file:px-4 file:py-2
+                                        file:text-white file:font-semibold
+                                        hover:file:bg-blue-800" />
+
+                        @if (!string.IsNullOrWhiteSpace(paymentProofFileName))
+{
+    <div class="mt-4 rounded-xl border border-blue-200 bg-white p-4 space-y-3">
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <p class="text-sm font-bold text-blue-950">
+                    Payment Screenshot Preview
+                </p>
+                <p class="text-xs text-slate-500 mt-1">
+                    @paymentProofFileName
+                </p>
+            </div>
+
+            <span class="rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-xs font-bold text-blue-950">
+                Screenshot Selected
+            </span>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(paymentProofPreviewUrl))
+        {
+            <div class="rounded-xl border border-blue-100 bg-blue-50/50 p-2">
+                <img src="@paymentProofPreviewUrl"
+                     alt="Uploaded QR Ph payment screenshot preview"
+                     class="w-full max-h-96 rounded-lg object-contain bg-white" />
+            </div>
+        }
+
+        <button type="button"
+                @onclick="RemovePaymentProof"
+                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-100 hover:bg-amber-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-blue-950 transition cursor-pointer">
+            <span>✕</span>
+            Remove Screenshot
+        </button>
+
+    </div>
+}
+                    </div>
                 </div>
             }
         </div>
@@ -361,6 +413,12 @@
 </div>
 
 @code {
+    private string? paymentProofPreviewUrl;
+    private byte[]? paymentProofBytes;
+    private string? paymentProofFileName;
+    private string? paymentProofContentType;
+
+    private const long MaxPaymentProofSize = 5 * 1024 * 1024; // 5 MB
     private const decimal DeliveryFeeAmount = 75m;
     private const decimal DetergentFee = 25m;
 
@@ -486,10 +544,14 @@
     }
 
     private void SelectPayment(PaymentMethod selected)
-    {
-        method = selected;
-    }
+{
+    method = selected;
 
+    if (selected == PaymentMethod.COD)
+    {
+        RemovePaymentProof();
+    }
+}
     private string PaymentCardClass(PaymentMethod selected)
     {
         return method == selected
@@ -556,6 +618,13 @@
             return;
         }
 
+        if (method == QrPhMethod &&
+    paymentProofBytes is not { Length: > 0 })
+{
+    message = "Please upload your QR Ph payment screenshot before placing your order.";
+    return;
+}
+
         busy = true;
 
         try
@@ -568,14 +637,17 @@
                     : "Delivery";
 
             var request = new CreateOrderRequest(
-                address.Trim(),
-                landmark.Trim(),
-                selectedLines,
-                method,
-                null,
-                null,
-                normalizedFulfillment
-            );
+    address.Trim(),
+    landmark.Trim(),
+    selectedLines,
+    method,
+    null,
+    estimate?.ReadyAt,
+    normalizedFulfillment,
+    paymentProofBytes,
+    paymentProofFileName,
+    paymentProofContentType
+);
 
             OrderCreationResult result =
                 await Orders.CreateOrderAsync(request);
@@ -636,4 +708,66 @@
 
         return "We couldn't place your order right now. Please review your details and try again.";
     }
+
+ private async Task OnPaymentProofSelected(InputFileChangeEventArgs e)
+{
+    message = "";
+
+    var file = e.File;
+
+    if (file == null)
+        return;
+
+    var allowedTypes = new[]
+    {
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    };
+
+    if (!allowedTypes.Contains(file.ContentType))
+    {
+        RemovePaymentProof();
+        message = "Please upload a JPG, PNG, or WEBP image.";
+        return;
+    }
+
+    if (file.Size > MaxPaymentProofSize)
+    {
+        RemovePaymentProof();
+        message = "Your payment screenshot must not exceed 5 MB.";
+        return;
+    }
+
+    try
+    {
+        await using var stream = file.OpenReadStream(MaxPaymentProofSize);
+        using var memoryStream = new MemoryStream();
+
+        await stream.CopyToAsync(memoryStream);
+
+        paymentProofBytes = memoryStream.ToArray();
+        paymentProofFileName = file.Name;
+        paymentProofContentType = file.ContentType;
+
+        // Generate image preview
+        var base64 = Convert.ToBase64String(paymentProofBytes);
+
+        paymentProofPreviewUrl =
+            $"data:{paymentProofContentType};base64,{base64}";
+    }
+    catch
+    {
+        RemovePaymentProof();
+        message = "Unable to read your payment screenshot. Please try again.";
+    }
+}
+
+private void RemovePaymentProof()
+{
+    paymentProofBytes = null;
+    paymentProofFileName = null;
+    paymentProofContentType = null;
+    paymentProofPreviewUrl = null;
+}
 }
