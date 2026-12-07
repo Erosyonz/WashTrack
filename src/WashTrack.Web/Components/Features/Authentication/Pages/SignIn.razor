@@ -206,6 +206,7 @@
 
             if (error != null)
             {
+                Console.WriteLine($"LOGIN ERROR (returned): {error}");
                 message = FormatFriendlyError(error);
                 return;
             }
@@ -218,6 +219,7 @@
         }
         catch (Exception ex)
         {
+            Console.WriteLine($"LOGIN ERROR (exception): {ex}");
             message = FormatFriendlyError(ex.Message);
         }
         finally
