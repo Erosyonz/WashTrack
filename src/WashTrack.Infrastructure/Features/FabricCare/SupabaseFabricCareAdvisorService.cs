@@ -25,7 +25,11 @@ public class SupabaseFabricCareAdvisorService : IFabricCareAdvisorService
         "and remind staff to check the garment's care label. Keep the answer under 200 words.";
 
     private const string FallbackAdvice =
-        "Here is the full symbol guide instead. When unsure: wash cold and gentle, no bleach, low heat or air dry, cool iron.";
+        "In the meantime, here is the care symbol guide below. " +
+        "If you are not sure, wash cold and gentle, do not use bleach, " +
+        "dry on low heat or hang to dry, and iron on a cool setting.";
+
+    private const int MaxPhotoBytes = 10 * 1024 * 1024; // 10 MB
 
     private readonly Supabase.Client _db;
     private readonly IAuthService _auth;
@@ -44,43 +48,40 @@ public class SupabaseFabricCareAdvisorService : IFabricCareAdvisorService
         _settings = settings;
     }
 
-    
-public async Task<FabricCareAnalysisDto> AnalyzeAsync(byte[] image, string fileName)
-{
-    var savedPath = await TrySavePhotoAsync(image, fileName);
-
-    try
+    public async Task<FabricCareAnalysisDto> AnalyzeAsync(byte[] image, string fileName)
     {
-        var explanation = await AskGeminiAsync(image, GetMediaType(fileName));
+        var savedPath = await TrySavePhotoAsync(image, fileName);
 
-        return new FabricCareAnalysisDto(
-            savedPath,
-            new List<CareSymbolExplanation>(),
-            explanation
-        );
+        try
+        {
+            var explanation = await AskGeminiAsync(image, GetMediaType(fileName));
+
+            return new FabricCareAnalysisDto(
+                savedPath,
+                new List<CareSymbolExplanation>(),
+                explanation
+            );
+        }
+        catch (InvalidOperationException ex)
+        {
+            // These messages are already written in plain words for the user.
+            return new FabricCareAnalysisDto(
+                savedPath,
+                CareGuide.All,
+                $"{ex.Message} {FallbackAdvice}"
+            );
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"GEMINI UNEXPECTED ERROR: {ex}");
+
+            return new FabricCareAnalysisDto(
+                savedPath,
+                CareGuide.All,
+                $"We could not reach the AI reader right now. Please try again in a minute. {FallbackAdvice}"
+            );
+        }
     }
-    catch (InvalidOperationException ex)
-    {
-        Console.WriteLine($"Gemini error: {ex.Message}");
-
-        return new FabricCareAnalysisDto(
-            savedPath,
-            CareGuide.All,
-            $"{ex.Message} {FallbackAdvice}"
-        );
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"Unexpected Gemini error: {ex}");
-
-        return new FabricCareAnalysisDto(
-            savedPath,
-            CareGuide.All,
-            $"The AI reader could not be reached right now. {FallbackAdvice}"
-        );
-    }
-}
-
 
     // Saving the photo is a bonus. If it fails, the AI answer should still work.
     private async Task<string> TrySavePhotoAsync(byte[] image, string fileName)
@@ -92,8 +93,9 @@ public async Task<FabricCareAnalysisDto> AnalyzeAsync(byte[] image, string fileN
             await _db.Storage.From("care-labels").Upload(image, path);
             return path;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.WriteLine($"PHOTO SAVE FAILED: {ex.Message}");
             return "";
         }
     }
@@ -111,7 +113,15 @@ public async Task<FabricCareAnalysisDto> AnalyzeAsync(byte[] image, string fileN
     private async Task<string> AskGeminiAsync(byte[] image, string mediaType)
     {
         if (string.IsNullOrWhiteSpace(_settings.ApiKey))
-            throw new InvalidOperationException("The AI reader is not set up yet.");
+        {
+            Console.WriteLine("GEMINI ERROR: ApiKey is empty.");
+            throw new InvalidOperationException(
+                "The AI reader is not set up yet. Please tell the shop owner.");
+        }
+
+        if (image.Length > MaxPhotoBytes)
+            throw new InvalidOperationException(
+                "This photo is too big. Please take a smaller photo and try again.");
 
         var body = new
         {
@@ -150,21 +160,18 @@ public async Task<FabricCareAnalysisDto> AnalyzeAsync(byte[] image, string fileN
         using var response = await _http.SendAsync(request);
         var json = await response.Content.ReadAsStringAsync();
 
-        if ((int)response.StatusCode == 429)
-            throw new InvalidOperationException(
-                "The free AI limit was reached for now. Please wait a minute and try again.");
-
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException(
-                $"The AI reader had a problem (code {(int)response.StatusCode}).");
+                FriendlyGeminiMessage((int)response.StatusCode, json));
 
         using var document = JsonDocument.Parse(json);
 
         if (!document.RootElement.TryGetProperty("candidates", out var candidates)
             || candidates.GetArrayLength() == 0)
         {
+            Console.WriteLine($"GEMINI: no candidates returned. Body: {json}");
             throw new InvalidOperationException(
-                "The AI reader could not answer this photo. Try a clearer one.");
+                "The AI reader could not answer this photo. Please try a clearer one.");
         }
 
         var answer = new StringBuilder();
@@ -182,8 +189,61 @@ public async Task<FabricCareAnalysisDto> AnalyzeAsync(byte[] image, string fileN
         var result = answer.ToString().Trim();
 
         if (result.Length == 0)
-            throw new InvalidOperationException("The AI reader did not return an answer.");
+            throw new InvalidOperationException(
+                "The AI reader did not give an answer. Please try again with a clearer photo.");
 
         return result;
+    }
+
+    // Prints Google's real reason in the server log (for you),
+    // and returns a plain, friendly sentence (for the user).
+    private static string FriendlyGeminiMessage(int statusCode, string json)
+    {
+        var googleStatus = "";
+        var googleMessage = "";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("error", out var error))
+            {
+                if (error.TryGetProperty("status", out var s))
+                    googleStatus = s.GetString() ?? "";
+                if (error.TryGetProperty("message", out var m))
+                    googleMessage = m.GetString() ?? "";
+            }
+        }
+        catch
+        {
+            googleMessage = json.Length > 300 ? json[..300] : json;
+        }
+
+        // This is the line to look for in the Render Logs tab.
+        Console.WriteLine($"GEMINI ERROR {statusCode} ({googleStatus}): {googleMessage}");
+
+        var lower = googleMessage.ToLowerInvariant();
+
+        if (statusCode == 429)
+            return "The AI reader is very busy right now. Please wait a minute and try again.";
+
+        if (lower.Contains("api key") || statusCode == 401)
+            return "The AI reader is not set up correctly yet. Please tell the shop owner.";
+
+        if (lower.Contains("location"))
+            return "The AI reader is not available from this location right now.";
+
+        if (statusCode == 403)
+            return "The AI reader is not allowed to open this right now. Please tell the shop owner.";
+
+        if (lower.Contains("image") || lower.Contains("mime") || lower.Contains("media"))
+            return "The AI reader could not open this photo. Please try a clear JPG or PNG photo.";
+
+        if (statusCode == 413 || lower.Contains("too large") || lower.Contains("size"))
+            return "This photo is too big. Please take a smaller photo and try again.";
+
+        if (statusCode >= 500)
+            return "The AI service is having a problem right now. Please try again in a minute.";
+
+        return "The AI reader could not read this photo. Please try again with a clear photo.";
     }
 }
